@@ -1,0 +1,36 @@
+{
+  "name": "denoor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DENOOR — Kafe + Magaza yonetim sistemi (POS, OKC, stok, puantaj, finans)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "npm run build --workspace @denoor/shared && npm run build --workspace @denoor/okc && npm run build --workspace @denoor/api && npm run build --workspace @denoor/pos",
+    "dev": "concurrently -n api,pos -c cyan,magenta \"npm:dev:api\" \"npm:dev:pos\"",
+    "dev:api": "npm run dev --workspace @denoor/api",
+    "dev:pos": "npm run dev --workspace @denoor/pos",
+    "db:up": "docker-compose --env-file .env -f infra/docker-compose.yml up -d db",
+    "db:down": "docker-compose --env-file .env -f infra/docker-compose.yml down",
+    "db:migrate": "npm run prisma:migrate --workspace @denoor/api",
+    "db:seed": "npm run prisma:seed --workspace @denoor/api",
+    "db:studio": "npm run prisma:studio --workspace @denoor/api",
+    "db:reset": "npm run prisma:reset --workspace @denoor/api",
+    "backup:restore": "npm run restore --workspace @denoor/api --",
+    "prod:up": "docker compose --env-file .env -f infra/docker-compose.prod.yml up -d --build",
+    "prod:down": "docker compose --env-file .env -f infra/docker-compose.prod.yml down",
+    "prod:logs": "docker compose --env-file .env -f infra/docker-compose.prod.yml logs -f api",
+    "test": "npm run test --workspace @denoor/shared && npm run test --workspace @denoor/okc && npm run test --workspace @denoor/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "demo": "npm --prefix demo run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

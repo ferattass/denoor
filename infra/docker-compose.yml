@@ -1,0 +1,33 @@
+# DENOOR — yerel calisma ortami
+#
+# Gelistirmede yalnizca veritabani konteynerde calisir; api ve arayuz
+# dogrudan makinede kosar (npm run dev). Kafedeki mini PC kurulumunda
+# infra/docker-compose.prod.yml kullanilir.
+
+name: denoor
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: denoor-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-denoor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-denoor}
+      POSTGRES_DB: ${POSTGRES_DB:-denoor}
+      # Turkce siralama ve tarih icin
+      TZ: Europe/Istanbul
+      PGTZ: Europe/Istanbul
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-denoor} -d ${POSTGRES_DB:-denoor}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+    name: denoor-pgdata

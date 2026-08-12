@@ -1,0 +1,255 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { formatTRY, toKurus } from '@denoor/shared';
+import { useToast } from '../../app/providers';
+import { DecimalInput, decimalValue } from '../../components/DecimalInput';
+import { ApiError, api } from '../../lib/api';
+import type { Shift } from '../../lib/types';
+
+interface Summary {
+  totals: {
+    openingFloat: number;
+    cashSales: number;
+    manualIn: number;
+    manualOut: number;
+    expenses: number;
+    expectedCash: number;
+    salesTotal: number;
+    discountTotal: number;
+    treatTotal: number;
+    orderCount: number;
+    storeSaleCount: number;
+  };
+  byMethod: Array<{ method: string; amount: number; count: number }>;
+}
+
+const METHOD_LABEL: Record<string, string> = {
+  CASH: 'Nakit',
+  CARD: 'Kredi Karti',
+  MEAL_CARD: 'Yemek Karti',
+  TRANSFER: 'Havale',
+};
+
+/**
+ * Kasa acilisi ve gun sonu.
+ *
+ * Gun sonunda sistemin bekledigi nakit ile sayilan nakit karsilastirilir.
+ * Fark varsa kaydedilir — kimse "kasa tutmadi" diye tahmin yurutmez.
+ */
+export function DayEnd() {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [openingFloat, setOpeningFloat] = useState('');
+  const [countedCash, setCountedCash] = useState('');
+  const [notes, setNotes] = useState('');
+  const [result, setResult] = useState<{ difference: number; zNo: number | null } | null>(null);
+
+  const shift = useQuery({
+    queryKey: ['shift', 'current'],
+    queryFn: () => api.get<Shift | null>('/shifts/current'),
+  });
+
+  const summary = useQuery({
+    queryKey: ['shift', 'x-report'],
+    queryFn: () => api.get<Summary>('/shifts/x-report'),
+    enabled: Boolean(shift.data),
+    refetchInterval: 60_000,
+  });
+
+  const fail = (error: unknown) =>
+    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+
+  const openShift = useMutation({
+    mutationFn: () =>
+      api.post('/shifts/open', { openingFloat: toKurus(decimalValue(openingFloat)) }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['shift'] });
+      toast.show('Kasa acildi', 'success');
+      setOpeningFloat('');
+    },
+    onError: fail,
+  });
+
+  const closeShift = useMutation({
+    mutationFn: (force: boolean) =>
+      api.post<{ difference: number; shift: { zReportNo: number | null }; deviceError: string | null }>(
+        '/shifts/close',
+        {
+          countedCash: toKurus(decimalValue(countedCash)),
+          ...(notes ? { notes } : {}),
+          force,
+        },
+      ),
+    onSuccess: (data) => {
+      void client.invalidateQueries({ queryKey: ['shift'] });
+      setResult({ difference: data.difference, zNo: data.shift.zReportNo });
+      if (data.deviceError) toast.show(`Z raporu alinamadi: ${data.deviceError}`, 'warn');
+      else toast.show('Gun sonu alindi', 'success');
+    },
+    onError: fail,
+  });
+
+  if (!shift.data) {
+    return (
+      <div className="content">
+        <div className="page-head">
+          <h1>Kasa Acilisi</h1>
+        </div>
+        <div className="card" style={{ padding: 18, maxWidth: 460 }}>
+          <p style={{ marginTop: 0, color: 'var(--text-muted)' }}>
+            Satis yapabilmek icin once kasayi acmalisiniz. Kasada bulunan baslangic
+            parasini girin.
+          </p>
+          <div className="field">
+            <label htmlFor="float">Kasadaki para (TL)</label>
+            <DecimalInput
+              id="float"
+              value={openingFloat}
+              onChange={setOpeningFloat}
+              placeholder="1000"
+              suffix="₺"
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn--send btn--block btn--lg"
+            disabled={openShift.isPending}
+            onClick={() => openShift.mutate()}
+          >
+            Kasayi Ac
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const totals = summary.data?.totals;
+  const counted = countedCash.trim() ? toKurus(decimalValue(countedCash)) : null;
+  const difference = counted !== null && totals ? counted - totals.expectedCash : null;
+
+  return (
+    <div className="content">
+      <div className="page-head">
+        <h1>Gun Sonu</h1>
+        <span className="badge badge--navy">
+          Kasa {new Date(shift.data.openedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}'de acildi
+        </span>
+      </div>
+
+      {totals && (
+        <>
+          <div className="stat-grid">
+            <div className="stat">
+              <div className="stat__label">Toplam Satis</div>
+              <div className="stat__value">{formatTRY(totals.salesTotal)}</div>
+              <div className="stat__hint">
+                {totals.orderCount} adisyon · {totals.storeSaleCount} magaza satisi
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat__label">Kasada Olmasi Gereken</div>
+              <div className="stat__value">{formatTRY(totals.expectedCash)}</div>
+              <div className="stat__hint">
+                Acilis {formatTRY(totals.openingFloat)} + nakit {formatTRY(totals.cashSales)}
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat__label">Iskonto + Ikram</div>
+              <div className="stat__value">{formatTRY(totals.discountTotal + totals.treatTotal)}</div>
+              <div className="stat__hint">
+                Iskonto {formatTRY(totals.discountTotal)} · ikram {formatTRY(totals.treatTotal)}
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat__label">Kasadan Gider</div>
+              <div className="stat__value">{formatTRY(totals.expenses)}</div>
+            </div>
+          </div>
+
+          <div className="section-title">Odeme turune gore</div>
+          <table className="table" style={{ marginBottom: 18, maxWidth: 520 }}>
+            <thead>
+              <tr>
+                <th>Tur</th>
+                <th className="num">Adet</th>
+                <th className="num">Tutar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(summary.data?.byMethod ?? []).map((row) => (
+                <tr key={row.method}>
+                  <td>{METHOD_LABEL[row.method] ?? row.method}</td>
+                  <td className="num">{row.count}</td>
+                  <td className="num">{formatTRY(row.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <div className="card" style={{ padding: 18, maxWidth: 460 }}>
+        <div className="section-title">Kasa Sayimi</div>
+        <div className="field">
+          <label htmlFor="counted">Sayilan nakit (TL)</label>
+          <DecimalInput id="counted" value={countedCash} onChange={setCountedCash} suffix="₺" />
+        </div>
+
+        {difference !== null && (
+          <div
+            className="totals__row"
+            style={{ marginBottom: 12, color: difference === 0 ? 'var(--green)' : 'var(--red)' }}
+          >
+            <span>{difference === 0 ? 'Kasa tutuyor' : difference > 0 ? 'Fazla' : 'Eksik'}</span>
+            <strong>{formatTRY(Math.abs(difference))}</strong>
+          </div>
+        )}
+
+        <div className="field">
+          <label htmlFor="notes">Not (istege bagli)</label>
+          <input
+            id="notes"
+            className="input"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="btn btn--accent btn--block btn--lg"
+          disabled={counted === null || closeShift.isPending}
+          onClick={() => closeShift.mutate(false)}
+        >
+          {closeShift.isPending ? 'Z raporu aliniyor...' : 'Gun Sonunu Al'}
+        </button>
+
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 0 }}>
+          Acik adisyon varsa uyari verilir. Yine de kapatmak isterseniz uyaridan sonra
+          tekrar deneyin.
+        </p>
+        <button
+          type="button"
+          className="btn btn--ghost btn--block"
+          style={{ marginTop: 8 }}
+          disabled={counted === null || closeShift.isPending}
+          onClick={() => closeShift.mutate(true)}
+        >
+          Uyarilari gecerek kapat
+        </button>
+      </div>
+
+      {result && (
+        <div className="card" style={{ padding: 18, marginTop: 18, maxWidth: 460 }}>
+          <div className="stat__label">Gun sonu alindi</div>
+          <div className="stat__value">
+            {result.difference === 0 ? 'Kasa tuttu' : formatTRY(Math.abs(result.difference))}
+          </div>
+          <div className="stat__hint">
+            {result.zNo ? `Z raporu no: ${result.zNo}` : 'Z raporu cihazdan alinamadi'}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

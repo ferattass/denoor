@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.claude
+.playwright-mcp
+demo
+infra/backups
+apps/api/uploads
+*.png
+*.jpg
+*.jpeg
+.env

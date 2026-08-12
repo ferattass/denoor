@@ -1,0 +1,34 @@
+node_modules/
+dist/
+build/
+.tsbuildinfo
+*.tsbuildinfo
+
+# ortam dosyalari — sirlar asla depoya girmez
+.env
+.env.*
+!.env.example
+
+# veritabani ve yedekler
+infra/pgdata/
+infra/backups/
+*.dump
+*.sql.gz
+
+# loglar
+logs/
+*.log
+npm-debug.log*
+
+# editor / isletim sistemi
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# test ciktilari
+coverage/
+playwright-report/
+test-results/
+.playwright-mcp/

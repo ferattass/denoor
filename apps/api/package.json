@@ -1,0 +1,54 @@
+{
+  "name": "@denoor/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DENOOR sunucusu — POS, yazarkasa, stok, puantaj ve finans API'si",
+  "main": "dist/src/main.js",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "dev": "concurrently -n tsc,node -c gray,green \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"node --watch --env-file-if-exists=.env --enable-source-maps dist/src/main.js\"",
+    "start": "node --env-file-if-exists=.env dist/src/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "restore": "node --env-file-if-exists=.env scripts/restore.mjs",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:reset": "prisma migrate reset --force",
+    "prisma:studio": "prisma studio",
+    "prisma:seed": "node --enable-source-maps dist/prisma/seed.js"
+  },
+  "prisma": {
+    "seed": "node dist/prisma/seed.js"
+  },
+  "dependencies": {
+    "@denoor/okc": "1.0.0",
+    "@denoor/shared": "1.0.0",
+    "@nestjs/common": "^10.4.15",
+    "@nestjs/config": "^3.3.0",
+    "@nestjs/core": "^10.4.15",
+    "@nestjs/jwt": "^10.2.0",
+    "@nestjs/platform-express": "^10.4.15",
+    "@nestjs/platform-socket.io": "^10.4.15",
+    "@nestjs/schedule": "^4.1.2",
+    "@nestjs/websockets": "^10.4.15",
+    "@prisma/client": "^6.2.1",
+    "cron": "^3.2.1",
+    "helmet": "^8.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "socket.io": "^4.8.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.10.7",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.2.0",
+    "@types/node": "^22.10.5",
+    "concurrently": "^9.1.2",
+    "prisma": "^6.2.1",
+    "typescript": "^5.7.3",
+    "unplugin-swc": "^1.5.1",
+    "vitest": "^3.0.5"
+  }
+}

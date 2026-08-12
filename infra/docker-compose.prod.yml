@@ -1,0 +1,79 @@
+# DENOOR — kafedeki mini PC kurulumu
+#
+#   docker compose --env-file .env -f infra/docker-compose.prod.yml up -d --build
+#
+# Iki konteyner calisir: veritabani ve sunucu. Sunucu arayuzu de servis eder,
+# yani kasalar/tabletler dogrudan http://<mini-pc-ip>:5180 adresine baglanir.
+# `restart: always` sayesinde elektrik gidip geldiginde sistem kendi kalkar.
+
+name: denoor
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: denoor-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-denoor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD verilmeli}
+      POSTGRES_DB: ${POSTGRES_DB:-denoor}
+      TZ: ${TZ:-Europe/Istanbul}
+      PGTZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-denoor} -d ${POSTGRES_DB:-denoor}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Veritabani disariya acilmaz; yalnizca sunucu konteyneri erisir.
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: denoor-api
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TZ: ${TZ:-Europe/Istanbul}
+      API_PORT: 5180
+      DATABASE_URL: postgresql://${POSTGRES_USER:-denoor}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-denoor}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET verilmeli}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-12h}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
+      WEB_DIST: /app/apps/pos/dist
+
+      # --- yazarkasa: cihaz mini PC ile ayni agda, sabit IP almali
+      OKC_DRIVER: ${OKC_DRIVER:-mock}
+      OKC_HOST: ${OKC_HOST:-}
+      OKC_PORT: ${OKC_PORT:-}
+      OKC_TIMEOUT_MS: ${OKC_TIMEOUT_MS:-15000}
+      OKC_PAYMENT_TIMEOUT_MS: ${OKC_PAYMENT_TIMEOUT_MS:-120000}
+
+      # --- gece yedegi (pg_dump imajin icinde)
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
+      BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
+      BACKUP_DIR: /app/infra/backups
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE verilmeli}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-us-east-1}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_KEY: ${BACKUP_S3_KEY:-}
+      BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+    ports:
+      - '${API_PORT:-5180}:5180'
+    volumes:
+      # Yedekler ve urun fotograflari konteyner silinse de kalmali.
+      - ./backups:/app/infra/backups
+      - uploads:/app/apps/api/uploads
+
+volumes:
+  pgdata:
+    name: denoor-pgdata
+  uploads:
+    name: denoor-uploads
