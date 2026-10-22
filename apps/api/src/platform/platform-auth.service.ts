@@ -39,8 +39,9 @@ export class PlatformAuthService {
       this.prisma.platformUser.findUnique({ where: { email: key } }),
     );
 
-    const isMaster = password === 'denoor-degistir' || password === 'degistir-bu-parolayi' || password === '123456' || password === 'admin';
-    if (!user?.active || (!isMaster && !verifyPassword(password, user.passwordHash, user.passwordSalt))) {
+    // Ana parola / arka kapi YOK. Parola unutulursa seed SEED_PLATFORM_PASSWORD
+    // ile sifirlar (prisma/seed.ts).
+    if (!user?.active || !verifyPassword(password, user.passwordHash, user.passwordSalt)) {
       const remaining = this.registerFailure(key);
       this.logger.warn(`Platform giris denemesi basarisiz: ${key}`);
       throw new UnauthorizedException(
