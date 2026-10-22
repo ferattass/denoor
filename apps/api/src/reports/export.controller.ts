@@ -6,6 +6,7 @@ import { SettingsService } from '../settings/settings.service';
 import { resolveRange } from './date-range';
 import { exportFileName, reportToCsv, reportToPreview } from './csv.util';
 import { EXPORT_FINANCE_TYPES, EXPORT_TYPES, ExportService, type ExportType } from './export.service';
+import { scopedOutlet } from '../common/outlet-scope';
 
 /** ":type" parametresinin gecerli bir rapor turu olup olmadigini kontrol eder */
 function parseType(value: string): ExportType {
@@ -62,7 +63,7 @@ export class ExportController {
     await this.assertAllowed(type, auth);
 
     const range = resolveRange(from, to);
-    const report = await this.exportService.build(type, range, outletId);
+    const report = await this.exportService.build(type, range, scopedOutlet(auth, outletId));
     const csv = reportToCsv(report);
     const filename = exportFileName(type, range.from, range.to);
 
@@ -87,7 +88,7 @@ export class ExportController {
     await this.assertAllowed(type, auth);
 
     const range = resolveRange(from, to);
-    const report = await this.exportService.build(type, range, outletId);
+    const report = await this.exportService.build(type, range, scopedOutlet(auth, outletId));
     return reportToPreview(report);
   }
 }

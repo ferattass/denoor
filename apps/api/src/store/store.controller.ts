@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { PaymentMethod, Permission } from '@denoor/shared';
 import { z } from 'zod';
 import { CurrentUser, RequirePermission, type AuthContext } from '../common/auth.decorators';
+import { targetOutlet } from '../common/outlet-scope';
 import { zodBody } from '../common/zod-validation.pipe';
 import { PaymentsService } from '../payments/payments.service';
 import { StoreImportService } from './store-import.service';
@@ -181,12 +182,12 @@ export class StoreController {
   /** Stok matrisi. Yonetim ekrani `?outletId=` ile baska birime bakabilir. */
   @Get('stock')
   stock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
-    return this.store.stockMatrix(outletId ?? auth.outletId);
+    return this.store.stockMatrix(targetOutlet(auth, outletId));
   }
 
   @Get('stock/low')
   lowStock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
-    return this.store.lowStock(outletId ?? auth.outletId);
+    return this.store.lowStock(targetOutlet(auth, outletId));
   }
 
   /** Son satislar. Tezgah kendi birimini gorur; yonetim `?outletId=` ile secer. */
@@ -197,7 +198,7 @@ export class StoreController {
     @Query('limit') limit?: string,
     @Query('outletId') outletId?: string,
   ) {
-    return this.store.listSales(limit ? Number(limit) : 50, outletId ?? auth.outletId);
+    return this.store.listSales(limit ? Number(limit) : 50, targetOutlet(auth, outletId));
   }
 
   /**
@@ -213,7 +214,7 @@ export class StoreController {
     @Query('q') q?: string,
     @Query('outletId') outletId?: string,
   ) {
-    return this.store.searchSales({ q, outletId: outletId ?? auth.outletId });
+    return this.store.searchSales({ q, outletId: targetOutlet(auth, outletId) });
   }
 
   /**
@@ -230,7 +231,7 @@ export class StoreController {
   ) {
     return this.store.listCustomers({
       search,
-      outletId: outletId ?? auth.outletId,
+      outletId: targetOutlet(auth, outletId),
       tumu: tumu === '1',
     });
   }
@@ -243,7 +244,7 @@ export class StoreController {
     @Param('id') id: string,
     @Query('outletId') outletId?: string,
   ) {
-    return this.store.customerHistory(id, outletId ?? auth.outletId);
+    return this.store.customerHistory(id, targetOutlet(auth, outletId));
   }
 
   @Get('sales/:id')
@@ -287,7 +288,7 @@ export class StoreController {
     @Body(zodBody(productCreateSchema)) body: z.infer<typeof productCreateSchema>,
     @Query('outletId') outletId?: string,
   ) {
-    return this.store.createProduct(outletId ?? auth.outletId, body);
+    return this.store.createProduct(targetOutlet(auth, outletId), body);
   }
 
   @Patch('products/:id')
@@ -306,7 +307,7 @@ export class StoreController {
     @Body(zodBody(variantSchema)) body: z.infer<typeof variantSchema>,
     @Query('outletId') outletId?: string,
   ) {
-    return this.store.createVariant(outletId ?? auth.outletId, body);
+    return this.store.createVariant(targetOutlet(auth, outletId), body);
   }
 
   @Patch('variants/:id')
@@ -359,7 +360,7 @@ export class StoreController {
     @Body(zodBody(importSchema)) body: z.infer<typeof importSchema>,
   ) {
     return this.importer.importRows(auth, body.rows, {
-      ...(body.outletId ? { outletId: body.outletId } : {}),
+      ...(body.outletId ? { outletId: targetOutlet(auth, body.outletId) } : {}),
     });
   }
 

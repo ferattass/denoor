@@ -346,6 +346,8 @@ export class TenantsService {
   ) {
     const pairingUsesLeft = normalizePairingUses(input.pairingUses);
     const result = await runAsTenant(tenantId, async () => {
+      const outlet = await this.prisma.outlet.findUnique({ where: { id: input.outletId } });
+      if (!outlet) throw new NotFoundException('Birim bu isletmede yok');
       const code = generatePairingCode();
       const device = await this.prisma.device.create({
         data: {

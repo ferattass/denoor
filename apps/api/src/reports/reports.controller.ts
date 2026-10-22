@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from "@nestjs/common";
-import { Permission, effectivePermissions } from "@denoor/shared";
+import { Permission } from "@denoor/shared";
+import { scopedOutlet } from "../common/outlet-scope";
 import {
   CurrentUser,
   RequireAnyPermission,
@@ -33,11 +34,7 @@ export class ReportsController {
    * seyi gorur" kurali tek yerde durur.
    */
   private birim(auth: AuthContext, istenen?: string): string | undefined {
-    const yonetim = effectivePermissions({
-      role: auth.role,
-      deviceType: auth.deviceType,
-    }).has(Permission.REPORT_FINANCE);
-    return yonetim ? istenen : auth.outletId;
+    return scopedOutlet(auth, istenen);
   }
 
   /** Kafe urun satis raporu: kafe kasasi ve yonetim */

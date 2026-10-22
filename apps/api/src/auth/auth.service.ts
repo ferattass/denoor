@@ -111,22 +111,23 @@ export class AuthService {
       ...this.issueTokens(user.id, device.id, device.tenantId),
       user: { id: user.id, name: user.name, role: user.role },
       device: { id: device.id, name: device.name, type: device.type },
-      outlet: await this.describeOutlet(device.outletId ?? outletId!),
+      outlet: await this.describeOutlet(device.outletId ?? outletId!, device.tenantId),
       tenant: await this.describeTenant(device.tenantId),
       permissions,
     };
   }
 
   /** Cihazin bagli oldugu birim */
-  private async describeOutlet(outletId: string) {
+  private async describeOutlet(outletId: string, tenantId: string) {
     const outlet = await runAsSystem(() =>
       this.prisma.outlet.findUnique({
         where: { id: outletId },
-        select: { id: true, name: true, kind: true },
+        select: { id: true, name: true, kind: true, tenantId: true },
       }),
     );
-    if (!outlet) throw new UnauthorizedException('Cihazin birimi bulunamadi');
-    return outlet;
+    // Istemcinin verdigi birim baska kafeninse "yok" sayilir.
+    if (!outlet || outlet.tenantId !== tenantId) throw new UnauthorizedException('Cihazin birimi bulunamadi');
+    return { id: outlet.id, name: outlet.name, kind: outlet.kind };
   }
 
   /**

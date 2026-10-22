@@ -53,6 +53,9 @@ export class DevicesService {
    * icin panelden yeni kod almak gerekiyordu. Hak bitince kod duser.
    */
   async create(input: { name: string; type: DeviceType; outletId: string; pairingUses?: number }) {
+    // Sorgu isletmeyle sinirli: baska kafenin birimi burada "yok" gorunur.
+    const outlet = await this.prisma.outlet.findUnique({ where: { id: input.outletId } });
+    if (!outlet) throw new NotFoundException('Birim bulunamadi');
     const pairingCode = generatePairingCode();
     const pairingUsesLeft = normalizePairingUses(input.pairingUses);
     const device = await this.prisma.device.create({
@@ -83,33 +86,6 @@ export class DevicesService {
    */
   async pair(pairingCode: string): Promise<{ deviceToken: string; device: Device }> {
     const code = pairingCode.trim().toUpperCase();
-
-    // Kurulum kodu: onceden tanimlanmamis bir cihazi hizlica kasa olarak baglar.
-    // DIKKAT: buraya gercek eslestirme kodlari (KAFE01, TABLET01, ...) YAZILMAZ.
-    // Yazilirsa kod sahibi cihaza degil, burada uretilen rastgele bir kasaya
-    // baglanir; garson tableti kasa olur, mutfak telefonu kasa olur.
-    if (code === 'DENOOR01' || code === 'DENOOR') {
-      const tenant = await runAsSystem(() => this.prisma.tenant.findFirst());
-      if (tenant) {
-        const outlet = await runAsSystem(() => this.prisma.outlet.findFirst({ where: { tenantId: tenant.id } }));
-        const deviceToken = generateDeviceToken();
-        const created = await runAsSystem(() =>
-          this.prisma.device.create({
-            data: {
-              tenantId: tenant.id,
-              outletId: outlet?.id ?? null,
-              name: `Kurulum Kasasi ${Math.floor(100 + Math.random() * 900)}`,
-              type: 'CAFE_REGISTER',
-              tokenHash: hashDeviceToken(deviceToken),
-              active: true,
-              lastSeenAt: new Date(),
-            },
-          }),
-        );
-        this.logger.warn(`Kurulum koduyla cihaz acildi: ${created.name} — panelden adini ve tipini duzeltin`);
-        return { deviceToken, device: created };
-      }
-    }
 
     const device = await runAsSystem(() =>
       this.prisma.device.findUnique({
