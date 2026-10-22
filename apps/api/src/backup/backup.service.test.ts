@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AuditService } from '../common/audit.service';
 import type { Env } from '../config/env';
 import { decryptFile } from './backup.crypto';
-import { BackupService } from './backup.service';
+import { BackupService, pgDumpConnectionArgs } from './backup.service';
 
 /**
  * Yedek akisinin tamami — gercek bir alt surec calistirilarak.
@@ -157,5 +157,20 @@ describe('yedek alma', () => {
     await writeFile(join(dir, 'notlar.txt'), 'bu bir yedek degil');
 
     expect(await service.list()).toEqual([]);
+  });
+});
+
+describe('pg_dump baglanti adresi', () => {
+  it('Prisma schema parametresini cikarir (canlida yedegi durduran hata)', () => {
+    expect(pgDumpConnectionArgs('postgresql://denoor:gizli@db:5432/denoor?schema=public')).toEqual([
+      '--dbname=postgresql://denoor:gizli@db:5432/denoor',
+    ]);
+  });
+
+  it('varsayilan disindaki semayi --schema olarak verir, diger parametreleri korur', () => {
+    expect(pgDumpConnectionArgs('postgresql://u:p@h:5432/d?schema=kafe&sslmode=require')).toEqual([
+      '--dbname=postgresql://u:p@h:5432/d?sslmode=require',
+      '--schema=kafe',
+    ]);
   });
 });

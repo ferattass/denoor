@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { formatTRY, toKurus } from '@denoor/shared';
 import { useToast } from '../../app/providers';
 import { DecimalInput, decimalValue } from '../../components/DecimalInput';
-import { ImagePicker, Thumb } from '../../components/ImagePicker';
+import { ImagePicker } from '../../components/ImagePicker';
 import { Modal } from '../../components/Modal';
+import { ProductThumb } from '../../components/ProductThumb';
 import { ApiError, api } from '../../lib/api';
 import { formatQty, toInputText } from '../../lib/format';
 import type { Ingredient } from '../../lib/types';
@@ -62,7 +63,7 @@ export function AdminIngredients() {
   });
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const save = useMutation({
     mutationFn: () => {
@@ -115,13 +116,13 @@ export function AdminIngredients() {
             className={`chip${equipment ? ' chip--active' : ''}`}
             onClick={() => setTab('EQUIPMENT')}
           >
-            Demirbas
+            Demirbaş
           </button>
         </div>
         <input
           className="input"
           style={{ maxWidth: 240 }}
-          placeholder={equipment ? 'Demirbas ara...' : 'Malzeme ara...'}
+          placeholder={equipment ? 'Demirbaş ara...' : 'Malzeme ara...'}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -136,7 +137,7 @@ export function AdminIngredients() {
             )
           }
         >
-          {equipment ? '+ Demirbas Ekle' : '+ Malzeme Ekle'}
+          {equipment ? '+ Demirbaş Ekle' : '+ Malzeme Ekle'}
         </button>
       </div>
 
@@ -149,7 +150,7 @@ export function AdminIngredients() {
             <th className="num">Mevcut</th>
             <th className="num">Kritik</th>
             <th className="num">Birim maliyet</th>
-            <th>Tedarikci</th>
+            <th>Tedarikçi</th>
             <th />
           </tr>
         </thead>
@@ -159,7 +160,7 @@ export function AdminIngredients() {
             return (
               <tr key={item.id}>
                 <td>
-                  <Thumb url={item.imageUrl ?? null} fallback={equipment ? '🍽️' : '🥫'} />
+                  <ProductThumb name={item.name} imageUrl={item.imageUrl ?? null} />
                 </td>
                 <td style={{ fontWeight: 600 }}>{item.name}</td>
                 <td>{UNIT_SHORT[item.unit]}</td>
@@ -187,7 +188,7 @@ export function AdminIngredients() {
                       })
                     }
                   >
-                    Duzenle
+                    Düzenle
                   </button>
                 </td>
               </tr>
@@ -201,17 +202,17 @@ export function AdminIngredients() {
           title={
             form.kind === 'EQUIPMENT'
               ? form.id
-                ? 'Demirbasi Duzenle'
-                : 'Yeni Demirbas'
+                ? 'Demirbaşı Düzenle'
+                : 'Yeni Demirbaş'
               : form.id
-                ? 'Malzemeyi Duzenle'
+                ? 'Malzemeyi Düzenle'
                 : 'Yeni Malzeme'
           }
           onClose={() => setForm(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setForm(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -227,7 +228,7 @@ export function AdminIngredients() {
           <ImagePicker
             value={form.imageUrl}
             onChange={(url) => setForm({ ...form, imageUrl: url })}
-            label={form.kind === 'EQUIPMENT' ? 'Demirbas fotografi' : 'Malzeme fotografi'}
+            label={form.kind === 'EQUIPMENT' ? 'Demirbaş fotoğrafı' : 'Malzeme fotoğrafı'}
             size={80}
           />
 
@@ -243,13 +244,13 @@ export function AdminIngredients() {
                 setForm({ ...form, kind, unit: kind === 'EQUIPMENT' ? 'PCS' : form.unit });
               }}
             >
-              <option value="CONSUMABLE">Sarf malzemesi — receteden duser</option>
-              <option value="EQUIPMENT">Demirbas — yalnizca kirilinca duser</option>
+              <option value="CONSUMABLE">Sarf malzemesi — reçeteden düşer</option>
+              <option value="EQUIPMENT">Demirbaş — yalnızca kırılınca düşer</option>
             </select>
           </div>
 
           <div className="field">
-            <label htmlFor="iname">{form.kind === 'EQUIPMENT' ? 'Demirbas adi' : 'Malzeme adi'}</label>
+            <label htmlFor="iname">{form.kind === 'EQUIPMENT' ? 'Demirbaş adı' : 'Malzeme adı'}</label>
             <input
               id="iname"
               className="input"
@@ -297,7 +298,7 @@ export function AdminIngredients() {
           </div>
 
           <div className="field">
-            <label htmlFor="isup">Tedarikci</label>
+            <label htmlFor="isup">Tedarikçi</label>
             <input
               id="isup"
               className="input"
@@ -310,7 +311,7 @@ export function AdminIngredients() {
           {!form.id && (
             <div className="field">
               <label htmlFor="iopen">
-                {form.kind === 'EQUIPMENT' ? 'Eldeki adet' : 'Baslangic stogu'}
+                {form.kind === 'EQUIPMENT' ? 'Eldeki adet' : 'Başlangıç stoğu'}
               </label>
               <DecimalInput
                 id="iopen"
@@ -320,8 +321,8 @@ export function AdminIngredients() {
               />
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 {form.kind === 'EQUIPMENT'
-                  ? 'Kac tane oldugunu sayip yazin. Kirilan veya kaybolan cikinca fire olarak dusulur.'
-                  : 'Elinizde ne kadar varsa yazin. Sonrasinda stok yalnizca mal kabul, kullanim, fire ve sayimla degisir.'}
+                  ? 'Kaç tane olduğunu sayıp yazın. Kırılan veya kaybolan çıkınca fire olarak düşülür.'
+                  : 'Elinizde ne kadar varsa yazın. Sonrasında stok yalnızca mal kabul, kullanım, fire ve sayımla değişir.'}
               </span>
             </div>
           )}

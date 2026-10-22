@@ -2,14 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { formatTRY, toKurus } from '@denoor/shared';
 import { useToast } from '../../app/providers';
+import { BildirimAyari } from '../../components/BildirimAyari';
 import { ApiError, api } from '../../lib/api';
 import type { OkcStatus } from '../../lib/types';
 
 interface Settings {
   businessName: string;
   receiptFooter: string[];
-  managerCanSeeFinance: boolean;
-  staffCanDiscount: boolean;
   maxDiscountPercent: number;
   autoDeductRecipes: boolean;
   cashDifferenceWarning: number;
@@ -46,7 +45,7 @@ export function AdminSettings() {
       toast.show(error instanceof ApiError ? error.message : 'Kaydedilemedi', 'error'),
   });
 
-  if (!draft) return <div className="content empty">Yukleniyor...</div>;
+  if (!draft) return <div className="content empty">Yükleniyor...</div>;
 
   const toggle = (key: keyof Settings, value: boolean) => {
     setDraft({ ...draft, [key]: value });
@@ -59,10 +58,12 @@ export function AdminSettings() {
         <h1>Ayarlar</h1>
       </div>
 
+      <BildirimAyari />
+
       <div className="card" style={{ padding: 18, marginBottom: 18, maxWidth: 620 }}>
-        <div className="section-title">Isletme</div>
+        <div className="section-title">İşletme</div>
         <div className="field">
-          <label htmlFor="bn">Isletme adi</label>
+          <label htmlFor="bn">İşletme adı</label>
           <input
             id="bn"
             className="input"
@@ -72,7 +73,7 @@ export function AdminSettings() {
           />
         </div>
         <div className="field">
-          <label htmlFor="footer">Fis dipnotu (her satir ayri)</label>
+          <label htmlFor="footer">Fiş dipnotu (her satır ayrı)</label>
           <textarea
             id="footer"
             className="input"
@@ -93,24 +94,14 @@ export function AdminSettings() {
 
         {[
           {
-            key: 'managerCanSeeFinance' as const,
-            label: 'Mudur kar/zarar ve maas bilgisini gorebilsin',
-            hint: 'Kapaliyken bu bilgiler yalnizca isletme sahibine gorunur.',
-          },
-          {
-            key: 'staffCanDiscount' as const,
-            label: 'Personel iskonto yapabilsin',
-            hint: 'Kapaliyken iskonto icin mudur girisi gerekir.',
-          },
-          {
             key: 'autoDeductRecipes' as const,
-            label: 'Recete malzemeleri otomatik dussun',
-            hint: 'Siparis mutfaga iletildiginde recetedeki malzemeler stoktan duser.',
+            label: 'Reçete malzemeleri otomatik düşsün',
+            hint: 'Sipariş mutfağa iletildiğinde reçetedeki malzemeler stoktan düşer.',
           },
           {
             key: 'allowOfflineSales' as const,
-            label: 'Yazarkasa cevrimdisiyken satisa izin ver',
-            hint: 'Kapaliyken cihaz baglanmadan tahsilat yapilamaz. Acikken satis kaydedilir, fis sonra kesilir.',
+            label: 'Yazarkasa çevrimdışıyken satışa izin ver',
+            hint: 'Kapalıyken cihaz bağlanmadan tahsilat yapılamaz. Açıkken satış kaydedilir, fiş sonra kesilir.',
           },
         ].map((item) => (
           <label
@@ -129,20 +120,6 @@ export function AdminSettings() {
             </span>
           </label>
         ))}
-
-        <div className="field">
-          <label htmlFor="maxd">En yuksek iskonto (%)</label>
-          <input
-            id="maxd"
-            className="input"
-            inputMode="numeric"
-            value={draft.maxDiscountPercent}
-            onChange={(event) =>
-              setDraft({ ...draft, maxDiscountPercent: Number(event.target.value) || 0 })
-            }
-            onBlur={() => save.mutate({ maxDiscountPercent: draft.maxDiscountPercent })}
-          />
-        </div>
 
         <div className="field">
           <label htmlFor="cashwarn">
@@ -174,7 +151,7 @@ export function AdminSettings() {
               <td>Durum</td>
               <td className="num">
                 <span className={`badge ${okc.data?.online ? 'badge--new' : 'badge--danger'}`}>
-                  {okc.data?.online ? 'Cevrimici' : 'Cevrimdisi'}
+                  {okc.data?.online ? 'Çevrimiçi' : 'Çevrimdışı'}
                 </span>
               </td>
             </tr>
@@ -193,7 +170,7 @@ export function AdminSettings() {
               <td className="num">{okc.data?.lastZNo ?? '—'}</td>
             </tr>
             <tr>
-              <td>Kagit</td>
+              <td>Kâğıt</td>
               <td className="num">{okc.data?.paperOk ? 'Var' : 'Bitti'}</td>
             </tr>
           </tbody>
@@ -201,8 +178,8 @@ export function AdminSettings() {
 
         {okc.data && !okc.data.fiscal && (
           <div className="badge badge--warn" style={{ display: 'block', padding: 10, marginTop: 10 }}>
-            Sahte surucu calisiyor — basilan fisler MALI DEGILDIR. Gercek cihaz baglaninca
-            sunucudaki OKC_DRIVER ayari gmp3-tcp yapilmalidir.
+            Sahte sürücü çalışıyor — basılan fişler MALI DEĞİLDİR. Gerçek cihaz bağlanınca
+            sunucudaki OKC_DRIVER ayarı gmp3-tcp yapılmalıdır.
           </div>
         )}
       </div>

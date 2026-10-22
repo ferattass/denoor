@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>DENOOR</title>
+<style>
+  :root {
+    --ground: #101615;
+    --surface: #171f1e;
+    --tus: #1e2a28;
+    --edge: #2b3835;
+    --ink: #e8efed;
+    --ink-soft: #a3b3af;
+    --accent: #5eb8ac;
+    --crit: #e08a86;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    /* Dokunmatikte cift dokunma yakinlastirmasini kapat */
+    touch-action: manipulation;
+  }
+
+  .kart {
+    width: min(34rem, 94vw);
+    max-height: 96vh;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 1.75rem 1.6rem 1.6rem;
+  }
+
+  h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.45rem;
+    font-weight: 600;
+  }
+
+  p.alt {
+    margin: 0 0 1.25rem;
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  label {
+    display: block;
+    font-size: 0.75rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 0.45rem;
+  }
+
+  #adres {
+    width: 100%;
+    padding: 0.9rem 0.9rem;
+    font-size: 1.6rem;
+    font-family: Consolas, "Courier New", monospace;
+    text-align: center;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    background: var(--ground);
+    border: 2px solid var(--edge);
+    border-radius: 6px;
+    outline: none;
+  }
+
+  #adres:focus { border-color: var(--accent); }
+
+  .ornek {
+    margin: 0.5rem 0 0.7rem;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  /* Numaratörle "localhost" yazılamaz; tek dokunuşla yazan kısayol. */
+  .yerel {
+    width: 100%;
+    margin-bottom: 1.1rem;
+    min-height: 2.75rem;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px dashed var(--edge);
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .yerel:active { background: var(--tus); }
+  .yerel:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---------- numaratör: dokunmatikte klavye olmayabilir ---------- */
+
+  .pad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.55rem;
+  }
+
+  .pad button {
+    /* Dokunma hedefi: parmak icin en az 60px */
+    min-height: 3.75rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--tus);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .pad button:active { background: var(--accent); color: #0b1211; }
+  .pad button.genis { grid-column: span 3; }
+  .pad button.sil { font-size: 1.15rem; color: var(--ink-soft); }
+
+  #baglan {
+    width: 100%;
+    margin-top: 0.9rem;
+    min-height: 3.75rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: #0b1211;
+    background: var(--accent);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  #baglan:active { filter: brightness(0.92); }
+  #baglan:disabled { opacity: 0.5; }
+
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .mesaj {
+    margin-top: 0.9rem;
+    padding: 0.7rem 0.85rem;
+    border-left: 3px solid var(--crit);
+    background: #2a1a19;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .mesaj[hidden] { display: none; }
+
+  /* Kip secici: rakam mi harf mi. Iki secenek oldugu icin liste degil,
+     yan yana iki dugme — hangisinin acik oldugu tek bakista gorunur. */
+  .kip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .kip-sec {
+    min-height: 3rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--ink-soft);
+    background: var(--tus);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .kip-sec.secili {
+    background: var(--accent);
+    color: #0b1211;
+    border-color: var(--accent);
+  }
+
+  /* Harf pedi dar tuslara sigsin diye 5 sutun; parmak hedefi yine buyuk. */
+  .pad--harf {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .pad--harf button {
+    min-height: 3.1rem;
+    font-size: 1.25rem;
+  }
+
+  .pad[hidden] { display: none; }
+
+  /* Alcak ekranlarda (15" POS, 768px) kart sigsin */
+  @media (max-height: 820px) {
+    .kart { padding: 1.25rem 1.25rem 1.1rem; }
+    p.alt { margin-bottom: 0.9rem; font-size: 0.9rem; }
+    .pad button { min-height: 3.1rem; font-size: 1.3rem; }
+    #baglan { min-height: 3.1rem; }
+    #adres { font-size: 1.35rem; padding: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+  <div class="kart">
+    <h1>DENOOR</h1>
+    <p class="alt">
+      Bu kasayı sunucuya bağlayalım. Adres, kurulum bittiğinde ekranda
+      yazıyordu.
+    </p>
+
+    <label for="adres">Sunucu adresi</label>
+    <input id="adres" type="text" inputmode="decimal" placeholder="192.168.1.10"
+           autocomplete="off" spellcheck="false" readonly>
+    <p class="ornek">Örnek: 192.168.1.10</p>
+
+    <!--
+      Adres numaratörden girilir; kasada klavye olmayabilir. Ama sunucu bu
+      bilgisayarda çalışıyorsa (mini PC kurulumu, deneme) adres "localhost"tur
+      ve rakam tuşlarıyla yazılamaz. Tek dokunuşla yazan bir düğme koyuyoruz.
+    -->
+    <button type="button" id="yerel" class="yerel">Sunucu bu bilgisayarda</button>
+
+    <!--
+      Kip secici. Sunucu bulutta olunca adres artik bir IP degil, alan adi
+      olabiliyor (orn. denoor.ornek.com). Kasada klavye olmayabilecegi icin
+      harfler de ekranda duruyor.
+    -->
+    <div class="kip">
+      <button type="button" id="kip-123" class="kip-sec secili">123</button>
+      <button type="button" id="kip-abc" class="kip-sec">ABC</button>
+    </div>
+
+    <div class="pad" id="pad-sayi">
+      <button type="button" data-tus="1">1</button>
+      <button type="button" data-tus="2">2</button>
+      <button type="button" data-tus="3">3</button>
+      <button type="button" data-tus="4">4</button>
+      <button type="button" data-tus="5">5</button>
+      <button type="button" data-tus="6">6</button>
+      <button type="button" data-tus="7">7</button>
+      <button type="button" data-tus="8">8</button>
+      <button type="button" data-tus="9">9</button>
+      <button type="button" data-tus=".">.</button>
+      <button type="button" data-tus="0">0</button>
+      <button type="button" class="sil" id="sil">← Sil</button>
+      <button type="button" class="sil genis" id="temizle">Temizle</button>
+    </div>
+
+    <div class="pad pad--harf" id="pad-harf" hidden>
+      <button type="button" data-tus="q">q</button>
+      <button type="button" data-tus="w">w</button>
+      <button type="button" data-tus="e">e</button>
+      <button type="button" data-tus="r">r</button>
+      <button type="button" data-tus="t">t</button>
+      <button type="button" data-tus="y">y</button>
+      <button type="button" data-tus="u">u</button>
+      <button type="button" data-tus="i">i</button>
+      <button type="button" data-tus="o">o</button>
+      <button type="button" data-tus="p">p</button>
+      <button type="button" data-tus="a">a</button>
+      <button type="button" data-tus="s">s</button>
+      <button type="button" data-tus="d">d</button>
+      <button type="button" data-tus="f">f</button>
+      <button type="button" data-tus="g">g</button>
+      <button type="button" data-tus="h">h</button>
+      <button type="button" data-tus="j">j</button>
+      <button type="button" data-tus="k">k</button>
+      <button type="button" data-tus="l">l</button>
+      <button type="button" data-tus="z">z</button>
+      <button type="button" data-tus="x">x</button>
+      <button type="button" data-tus="c">c</button>
+      <button type="button" data-tus="v">v</button>
+      <button type="button" data-tus="b">b</button>
+      <button type="button" data-tus="n">n</button>
+      <button type="button" data-tus="m">m</button>
+      <button type="button" data-tus="-">-</button>
+      <button type="button" data-tus=".">.</button>
+      <button type="button" data-tus="/">/</button>
+      <button type="button" data-tus=":">:</button>
+      <button type="button" class="sil" id="sil-harf">← Sil</button>
+    </div>
+
+    <button id="baglan">Bağlan</button>
+
+    <div class="mesaj" id="mesaj" hidden></div>
+  </div>
+
+<script>
+  const girdi = document.getElementById('adres');
+  const dugme = document.getElementById('baglan');
+  const mesaj = document.getElementById('mesaj');
+
+  // Alan salt-okunur: dokunulunca Windows'un ekran klavyesi acilip
+  // kasa ekranini kaplamasin. Giris numaratörden yapilir.
+  // Fiziksel klavye takiliysa yine de yazilabilsin diye tus dinleyicisi var.
+
+  function hataGoster(metin) {
+    mesaj.textContent = metin;
+    mesaj.hidden = false;
+  }
+
+  function ekle(karakter) {
+    mesaj.hidden = true;
+    girdi.value += karakter;
+  }
+
+  document.querySelectorAll('.pad button[data-tus]').forEach((tus) => {
+    tus.addEventListener('click', () => ekle(tus.dataset.tus));
+  });
+
+  function sil() {
+    mesaj.hidden = true;
+    girdi.value = girdi.value.slice(0, -1);
+  }
+
+  document.getElementById('sil').addEventListener('click', sil);
+  document.getElementById('sil-harf').addEventListener('click', sil);
+
+  // Rakam <-> harf. Bulut kurulumunda adres bir alan adi olabiliyor
+  // (denoor.ornek.com); kasada klavye olmayabilecegi icin harfler ekranda.
+  const padSayi = document.getElementById('pad-sayi');
+  const padHarf = document.getElementById('pad-harf');
+  const kipSayi = document.getElementById('kip-123');
+  const kipHarf = document.getElementById('kip-abc');
+
+  function kipSec(harfMi) {
+    padSayi.hidden = harfMi;
+    padHarf.hidden = !harfMi;
+    kipSayi.classList.toggle('secili', !harfMi);
+    kipHarf.classList.toggle('secili', harfMi);
+  }
+
+  kipSayi.addEventListener('click', () => kipSec(false));
+  kipHarf.addEventListener('click', () => kipSec(true));
+
+  document.getElementById('temizle').addEventListener('click', () => {
+    mesaj.hidden = true;
+    girdi.value = '';
+  });
+
+  // Sunucu bu bilgisayardaysa adres "localhost"tur — numaratorde harf yok.
+  document.getElementById('yerel').addEventListener('click', () => {
+    mesaj.hidden = true;
+    girdi.value = 'localhost';
+  });
+
+  // Fiziksel klavye: rakam, nokta, harf (alan adi da yazilabilsin), silme
+  document.addEventListener('keydown', (olay) => {
+    if (olay.key === 'Enter') { dene(); return; }
+    if (olay.key === 'Backspace') {
+      girdi.value = girdi.value.slice(0, -1);
+      mesaj.hidden = true;
+      return;
+    }
+    if (olay.key.length === 1 && /[0-9a-zA-Z.:/-]/.test(olay.key)) {
+      ekle(olay.key);
+    }
+  });
+
+  async function dene() {
+    const deger = girdi.value.trim();
+    if (deger === '') {
+      hataGoster('Adres boş. Numaratörden sunucunun adresini girin.');
+      return;
+    }
+
+    mesaj.hidden = true;
+    dugme.disabled = true;
+    dugme.textContent = 'Bağlanıyor...';
+
+    const sonuc = await window.denoor.adresDene(deger);
+
+    // Başarılıysa pencere DENOOR'a geçer; buraya yalnızca hata dönerse gelinir.
+    if (!sonuc.ok) {
+      hataGoster(sonuc.mesaj);
+      dugme.disabled = false;
+      dugme.textContent = 'Bağlan';
+    }
+  }
+
+  dugme.addEventListener('click', dene);
+</script>
+</body>
+</html>

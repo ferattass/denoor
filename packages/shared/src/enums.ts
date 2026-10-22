@@ -3,11 +3,23 @@
  * ayni olmali — veritabani ile arayuz arasinda tek dogruluk kaynagi burasi.
  */
 
-/** Kullanici rolu */
+/**
+ * Kullanici rolu.
+ *
+ * Roller isletmedeki ISTASYONA gore ayrilir, kidem basamagina gore degil:
+ * kafede "mudur/personel" ayrimi yoktur, kasanin basinda kim varsa kasanin
+ * isini yapar. Bir katman daha eklemek, gunun ortasinda iskonto icin mudur
+ * aramak demekti.
+ */
 export const Role = {
-  ADMIN: 'ADMIN',
-  MANAGER: 'MANAGER',
-  STAFF: 'STAFF',
+  /** Isletme sahibi — her seyi gorur, uzaktan baglanir. Kasada oturmaz. */
+  SAHIP: 'SAHIP',
+  /** Kafe kasasi — TEK hesap, vardiya boyunca acik kalir */
+  KAFE: 'KAFE',
+  /** Magaza personeli — birden fazla kisi olabilir */
+  MAGAZA: 'MAGAZA',
+  /** Mutfak personeli — birden fazla kisi olabilir (stok kime yazildi belli olsun) */
+  MUTFAK: 'MUTFAK',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 
@@ -78,6 +90,8 @@ export const PaymentMethod = {
   TRANSFER: 'TRANSFER',
   /** Ikram — tahsilat yok, maliyet takibi icin kayit kalir */
   TREAT: 'TREAT',
+  /** Cari hesaba (veresiye) — para sonra tahsil edilir */
+  ACCOUNT: 'ACCOUNT',
 } as const;
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
 

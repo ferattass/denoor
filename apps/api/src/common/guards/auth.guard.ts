@@ -13,6 +13,8 @@ import { PUBLIC_KEY, type AuthContext } from '../auth.decorators';
 interface AccessTokenPayload {
   sub: string;
   deviceId: string;
+  tenantId: string;
+  outletId?: string;
   type: 'access' | 'refresh';
 }
 
@@ -58,13 +60,31 @@ export class AuthGuard implements CanActivate {
 
     const [user, device] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: payload.sub } }),
-      this.prisma.device.findUnique({ where: { id: payload.deviceId } }),
+      this.prisma.device.findUnique({
+        where: { id: payload.deviceId },
+        include: { outlet: { select: { id: true, name: true, kind: true, active: true } } },
+      }),
     ]);
+
+    let outlet = device?.outlet;
+    if (!outlet && payload.outletId) {
+      outlet = await this.prisma.outlet.findUnique({
+        where: { id: payload.outletId },
+        select: { id: true, name: true, kind: true, active: true }
+      });
+    }
 
     if (!user?.active) throw new UnauthorizedException('Kullanici pasif durumda');
     if (!device?.active) throw new UnauthorizedException('Cihaz sistemden dusurulmus');
+    if (!outlet?.active) {
+      throw new UnauthorizedException('Bu cihazin bagli oldugu birim kapali');
+    }
 
     request.auth = {
+      tenantId: user.tenantId,
+      outletId: outlet.id,
+      outletName: outlet.name,
+      outletKind: outlet.kind as 'CAFE' | 'STORE',
       userId: user.id,
       userName: user.name,
       role: user.role as Role,

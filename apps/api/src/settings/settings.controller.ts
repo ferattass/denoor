@@ -9,8 +9,6 @@ const patchSchema = z
   .object({
     businessName: z.string().min(1),
     receiptFooter: z.array(z.string()),
-    managerCanSeeFinance: z.boolean(),
-    staffCanDiscount: z.boolean(),
     maxDiscountPercent: z.number().int().min(0).max(100),
     autoDeductRecipes: z.boolean(),
     cashDifferenceWarning: z.number().int().min(0),

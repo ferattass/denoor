@@ -64,6 +64,7 @@ export class ExpensesService {
       if (shift) {
         await tx.cashMovement.create({
           data: {
+            outletId: auth.outletId,
             shiftId: shift.id,
             type: 'EXPENSE',
             amount: -Math.abs(input.amount),

@@ -58,13 +58,13 @@ export function TimesheetScreen() {
   };
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const clockIn = useMutation({
     mutationFn: () => api.post('/staff/clock-in', {}),
     onSuccess: () => {
       refresh();
-      toast.show('Mesai basladi', 'success');
+      toast.show('Mesai başladı', 'success');
     },
     onError: fail,
   });
@@ -112,7 +112,7 @@ export function TimesheetScreen() {
         ) : (
           <>
             <div className="stat__label">Mesai</div>
-            <div className="stat__hint">Su an mesaide degilsiniz</div>
+            <div className="stat__hint">Su an mesaide değilsiniz</div>
             <button
               type="button"
               className="btn btn--send btn--block btn--lg"
@@ -125,7 +125,7 @@ export function TimesheetScreen() {
         )}
       </div>
 
-      <div className="section-title">Su an iceride</div>
+      <div className="section-title">Su an içeride</div>
       <div className="chiprow" style={{ marginBottom: 18 }}>
         {(active.data ?? []).length === 0 && <span className="chip">Kimse yok</span>}
         {(active.data ?? []).map((item) => (
@@ -141,7 +141,7 @@ export function TimesheetScreen() {
         <thead>
           <tr>
             <th>Personel</th>
-            <th className="num">Gun</th>
+            <th className="num">Gün</th>
             <th className="num">Toplam</th>
             {sheet.data?.showsSalary && <th className="num">Maliyet</th>}
           </tr>
@@ -160,20 +160,20 @@ export function TimesheetScreen() {
           {(sheet.data?.summary ?? []).length === 0 && (
             <tr>
               <td colSpan={4} style={{ color: 'var(--text-muted)' }}>
-                Bu ay kayit yok
+                Bu ay kayıt yok
               </td>
             </tr>
           )}
         </tbody>
       </table>
 
-      <div className="section-title">Son kayitlar</div>
+      <div className="section-title">Son kayıtlar</div>
       <table className="table">
         <thead>
           <tr>
             <th>Personel</th>
-            <th>Giris</th>
-            <th>Cikis</th>
+            <th>Giriş</th>
+            <th>Çıkış</th>
             <th>Durum</th>
           </tr>
         </thead>

@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Permission, formatTRY } from '@denoor/shared';
 import { useAuth, useToast } from '../../app/providers';
 import { DecimalInput, decimalValue } from '../../components/DecimalInput';
 import { Thumb } from '../../components/ImagePicker';
+import { ProductThumb } from '../../components/ProductThumb';
 import { Modal, ReasonPrompt } from '../../components/Modal';
 import { ApiError, api } from '../../lib/api';
 import { formatQty, toInputText } from '../../lib/format';
 import type { MenuCategory, Order, PaymentResult, ReceiptView } from '../../lib/types';
 import { PaymentModal } from './PaymentModal';
+import { CariSecici } from '../../components/CariSecici';
 import { ReceiptModal } from './ReceiptModal';
+import { SiparisFisi } from './SiparisFisi';
+import { fisYazdir } from '../../lib/yazdir';
 
 const ALL = '__all__';
 
@@ -26,11 +30,16 @@ export function OrderScreen() {
   const [payOpen, setPayOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptView | null>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
+  const [cariOpen, setCariOpen] = useState(false);
   const [discountValue, setDiscountValue] = useState('10');
+  const [discountType, setDiscountType] = useState<'PERCENT' | 'AMOUNT'>('PERCENT');
   const [reasonFor, setReasonFor] = useState<{ kind: 'void' | 'treat' | 'cancel'; lineId?: string } | null>(null);
   const [reason, setReason] = useState('');
   // Tartili urunlerde adet ondalikli olabilir (0,856 kg pasta gibi)
   const [editQty, setEditQty] = useState<{ lineId: string; name: string; text: string } | null>(null);
+  const [siparisBasiliyor, setSiparisBasiliyor] = useState(false);
+
+  const cfdChannel = useMemo(() => new BroadcastChannel('denoor_cfd'), []);
 
   const order = useQuery({
     queryKey: ['order', orderId],
@@ -45,32 +54,59 @@ export function OrderScreen() {
   });
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['order', orderId] });
     void client.invalidateQueries({ queryKey: ['table-plan'] });
   };
 
+  /**
+   * Sunucudan donen guncel adisyoni ekrana yansitir.
+   *
+   * Cevrimdisiyken sunucu cevap veremez; islem kuyruga alinir ve buraya
+   * QueuedResult duser. O durumda ekrandaki adisyona dokunulmaz — kasiyer
+   * ust seritteki "bekleyen islem" sayacindan durumu gorur.
+   */
+  const applyOrder = (data: Order | unknown) => {
+    if (data && typeof data === 'object' && 'queued' in data) {
+      toast.show('Bağlantı yok — işlem kuyruğa alındı', 'warn');
+      return;
+    }
+    client.setQueryData(['order', orderId], data as Order);
+  };
+
   const addLine = useMutation({
     mutationFn: (productId: string) =>
-      api.post<Order>(`/orders/${orderId}/lines`, { productId, quantity: 1 }),
-    onSuccess: (data) => client.setQueryData(['order', orderId], data),
+      api.offlinePost<Order>(
+        `/orders/${orderId}/lines`,
+        { productId, quantity: 1 },
+        'Adisyona kalem eklendi',
+      ),
+    onSuccess: (data) => applyOrder(data),
     onError: fail,
   });
 
   const setQuantity = useMutation({
     mutationFn: (input: { lineId: string; quantity: number }) =>
-      api.patch<Order>(`/orders/${orderId}/lines/${input.lineId}`, { quantity: input.quantity }),
-    onSuccess: (data) => client.setQueryData(['order', orderId], data),
+      api.offlinePatch<Order>(
+        `/orders/${orderId}/lines/${input.lineId}`,
+        { quantity: input.quantity },
+        'Adet değiştirildi',
+      ),
+    onSuccess: (data) => applyOrder(data),
     onError: fail,
   });
 
   const voidLine = useMutation({
     mutationFn: (input: { lineId: string; reason: string }) =>
-      api.post<Order>(`/orders/${orderId}/lines/${input.lineId}/void`, { reason: input.reason }),
+      api.offlinePost<Order>(
+        `/orders/${orderId}/lines/${input.lineId}/void`,
+        { reason: input.reason },
+        'Kalem iptali',
+      ),
     onSuccess: (data) => {
-      client.setQueryData(['order', orderId], data);
+      applyOrder(data);
       toast.show('Kalem iptal edildi', 'success');
     },
     onError: fail,
@@ -78,10 +114,14 @@ export function OrderScreen() {
 
   const treatLine = useMutation({
     mutationFn: (input: { lineId: string; reason: string }) =>
-      api.post<Order>(`/orders/${orderId}/lines/${input.lineId}/treat`, { reason: input.reason }),
+      api.offlinePost<Order>(
+        `/orders/${orderId}/lines/${input.lineId}/treat`,
+        { reason: input.reason },
+        'İkram',
+      ),
     onSuccess: (data) => {
-      client.setQueryData(['order', orderId], data);
-      toast.show('Ikram edildi', 'success');
+      applyOrder(data);
+      toast.show('İkram edildi', 'success');
     },
     onError: fail,
   });
@@ -91,27 +131,54 @@ export function OrderScreen() {
     onSuccess: (result) => {
       client.setQueryData(['order', orderId], result.order);
       toast.show(
-        result.sentCount > 0 ? `${result.sentCount} kalem mutfaga iletildi` : 'Iletilecek yeni kalem yok',
+        result.sentCount > 0 ? `${result.sentCount} kalem mutfağa iletildi` : 'İletilecek yeni kalem yok',
         result.sentCount > 0 ? 'success' : 'info',
       );
     },
     onError: fail,
   });
 
+  /** AMOUNT degeri KURUS olarak gider */
   const setDiscount = useMutation({
-    mutationFn: (percent: number) =>
-      api.post<Order>(`/orders/${orderId}/discount`, {
-        type: 'PERCENT',
-        value: percent,
-        reason: 'Kasa iskontosu',
-      }),
+    mutationFn: (input: { type: 'PERCENT' | 'AMOUNT'; value: number }) =>
+      api.post<Order>(`/orders/${orderId}/discount`, { ...input, reason: 'Kasa iskontosu' }),
     onSuccess: (data) => {
       client.setQueryData(['order', orderId], data);
       setDiscountOpen(false);
-      toast.show('Iskonto uygulandi', 'success');
+      toast.show('İskonto uygulandı', 'success');
     },
     onError: fail,
   });
+
+  /** Cari hesap sec/kaldir — hesabin iskontosunu sunucu uygular */
+  const setAccount = useMutation({
+    mutationFn: (accountId: string | null) =>
+      api.post<Order>(`/orders/${orderId}/account`, { accountId }),
+    onSuccess: (data) => {
+      client.setQueryData(['order', orderId], data);
+      setCariOpen(false);
+      toast.show(
+        data.account
+          ? `${data.account.name} seçildi${data.account.discountPercent > 0 ? ` · %${data.account.discountPercent} iskonto` : ''}`
+          : 'Cari hesap kaldırıldı',
+        'success',
+      );
+    },
+    onError: fail,
+  });
+
+  /** Fiyatsiz siparis fisi; kagida giden blok asagida <SiparisFisi /> */
+  async function siparisFisiYazdir() {
+    setSiparisBasiliyor(true);
+    try {
+      const sonuc = await fisYazdir();
+      if (!sonuc.ok) toast.show(`Sipariş fişi yazdırılamadı: ${sonuc.mesaj ?? 'yazıcı yanıt vermedi'}`, 'error');
+    } catch {
+      toast.show('Yazdırma başlatılamadı', 'error');
+    } finally {
+      setSiparisBasiliyor(false);
+    }
+  }
 
   const clearDiscount = useMutation({
     mutationFn: () => api.post<Order>(`/orders/${orderId}/discount/clear`),
@@ -123,7 +190,7 @@ export function OrderScreen() {
     mutationFn: () => api.post<Order>(`/orders/${orderId}/request-bill`),
     onSuccess: (data) => {
       client.setQueryData(['order', orderId], data);
-      toast.show('Kasaya hesap istendi bilgisi gonderildi', 'success');
+      toast.show('Kasaya hesap istendi bilgisi gönderildi', 'success');
     },
     onError: fail,
   });
@@ -147,8 +214,20 @@ export function OrderScreen() {
     return categories.find((category) => category.id === categoryId)?.products ?? [];
   }, [menu.data, categoryId]);
 
-  if (order.isLoading) return <div className="content empty">Adisyon yukleniyor...</div>;
-  if (!data) return <div className="content empty">Adisyon bulunamadi</div>;
+  useEffect(() => {
+    if (data) {
+      cfdChannel.postMessage({ type: 'ORDER_UPDATED', payload: data });
+    } else {
+      cfdChannel.postMessage({ type: 'CLEAR' });
+    }
+  }, [data, cfdChannel]);
+
+  // Masa ekranindan cikilinca musteri ekrani son adisyonda (ya da "odeme
+  // alindi"da) asili kalmasin; hos geldiniz ekranina doner.
+  useEffect(() => () => cfdChannel.postMessage({ type: 'CLEAR' }), [cfdChannel]);
+
+  if (order.isLoading) return <div className="content empty">Adisyon yükleniyor...</div>;
+  if (!data) return <div className="content empty">Adisyon bulunamadı</div>;
 
   const paid = data.payments.reduce(
     (total, payment) => (payment.document?.state === 'FAILED' ? total : total + payment.amount),
@@ -167,7 +246,7 @@ export function OrderScreen() {
             className={`chip${categoryId === ALL ? ' chip--active' : ''}`}
             onClick={() => setCategoryId(ALL)}
           >
-            Tumu
+            Tümü
           </button>
           {(menu.data ?? []).map((category) => (
             <button
@@ -194,16 +273,7 @@ export function OrderScreen() {
               disabled={closed || addLine.isPending}
               onClick={() => addLine.mutate(product.id)}
             >
-              <div
-                className="product-card__art"
-                style={
-                  product.imageUrl
-                    ? { background: `center/cover no-repeat url(${product.imageUrl})`, height: 88 }
-                    : undefined
-                }
-              >
-                {!product.imageUrl && (product.isKitchen ? '☕' : '🥤')}
-              </div>
+              <ProductThumb name={product.name} imageUrl={product.imageUrl} variant="card" />
               <div className="product-card__body">
                 <div className="product-card__name">{product.name}</div>
                 <div className="product-card__price">{formatTRY(product.price)}</div>
@@ -231,8 +301,8 @@ export function OrderScreen() {
           <div className="ticket__meta">
             <span>{data.openedBy.name}</span>
             <span>{data.code}</span>
-            {data.billRequestedAt && <span className="badge badge--new">Hesap Istendi</span>}
-            {closed && <span className="badge badge--warn">{data.status === 'PAID' ? 'Odendi' : 'Iptal'}</span>}
+            {data.billRequestedAt && <span className="badge badge--new">Hesap İstendi</span>}
+            {closed && <span className="badge badge--warn">{data.status === 'PAID' ? 'Ödendi' : 'İptal'}</span>}
           </div>
         </div>
 
@@ -240,7 +310,7 @@ export function OrderScreen() {
           {lines.length === 0 && (
             <div className="empty">
               <div className="empty__icon">🧾</div>
-              Soldan urun secin
+              Soldan ürün seçin
             </div>
           )}
 
@@ -255,7 +325,7 @@ export function OrderScreen() {
                   <span>
                     {line.name}
                     {line.status === 'NEW' && <span className="badge badge--new" style={{ marginLeft: 6 }}>Yeni</span>}
-                    {line.isTreat && <span className="badge badge--new" style={{ marginLeft: 6 }}>Ikram</span>}
+                    {line.isTreat && <span className="badge badge--new" style={{ marginLeft: 6 }}>İkram</span>}
                   </span>
                   <span className="num">{formatTRY(line.gross)}</span>
                 </div>
@@ -335,13 +405,19 @@ export function OrderScreen() {
         </div>
 
         <div className="totals">
+          {data.account && (
+            <div className="totals__row">
+              <span>👤 Cari</span>
+              <strong>{data.account.name}</strong>
+            </div>
+          )}
           <div className="totals__row">
             <span>Ara toplam</span>
             <strong className="num">{formatTRY(data.subtotal)}</strong>
           </div>
           {data.lineDiscountTotal + data.orderDiscountTotal > 0 && (
             <div className="totals__row totals__row--discount">
-              <span>Iskonto</span>
+              <span>İskonto</span>
               <strong className="num">
                 -{formatTRY(data.lineDiscountTotal + data.orderDiscountTotal)}
               </strong>
@@ -349,7 +425,7 @@ export function OrderScreen() {
           )}
           {data.treatTotal > 0 && (
             <div className="totals__row">
-              <span>Ikram</span>
+              <span>İkram</span>
               <strong className="num">{formatTRY(data.treatTotal)}</strong>
             </div>
           )}
@@ -359,7 +435,7 @@ export function OrderScreen() {
           </div>
           {paid > 0 && (
             <div className="totals__row">
-              <span>Odenen</span>
+              <span>Ödenen</span>
               <strong className="num">{formatTRY(paid)}</strong>
             </div>
           )}
@@ -380,9 +456,17 @@ export function OrderScreen() {
                     disabled={!hasNewLines || sendKitchen.isPending}
                     onClick={() => sendKitchen.mutate()}
                   >
-                    🍴 Mutfaga Ilet
+                    🍴 Mutfağa İlet
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={lines.length === 0 || siparisBasiliyor}
+                  onClick={() => void siparisFisiYazdir()}
+                >
+                  {siparisBasiliyor ? 'Yazdırılıyor…' : '🧾 Sipariş Fişi'}
+                </button>
                 {can(Permission.ORDER_REQUEST_BILL) && !data.billRequestedAt && (
                   <button
                     type="button"
@@ -399,23 +483,39 @@ export function OrderScreen() {
                 {can(Permission.ORDER_DISCOUNT) &&
                   (data.orderDiscountTotal > 0 ? (
                     <button type="button" className="btn btn--danger" onClick={() => clearDiscount.mutate()}>
-                      Iskontoyu kaldir
+                      İskontoyu kaldır
                     </button>
                   ) : (
                     <button type="button" className="btn" onClick={() => setDiscountOpen(true)}>
-                      % Iskonto
+                      İskonto
                     </button>
                   ))}
+                {can(Permission.ACCOUNT_USE) && (
+                  <button
+                    type="button"
+                    className={`btn${data.account ? ' btn--primary' : ''}`}
+                    disabled={paid > 0}
+                    title={paid > 0 ? 'Ödeme alınmaya başlanmış adisyonun hesabı değişmez' : undefined}
+                    onClick={() => setCariOpen(true)}
+                  >
+                    👤 {data.account ? data.account.name : 'Cari'}
+                  </button>
+                )}
                 {can(Permission.ORDER_CANCEL) && (
                   <button
                     type="button"
                     className="btn btn--danger"
                     onClick={() => {
+                      // Bos adisyonda sebep sormadan direkt kapat
+                      if (lines.length === 0) {
+                        cancelOrder.mutate('');
+                        return;
+                      }
                       setReason('');
                       setReasonFor({ kind: 'cancel' });
                     }}
                   >
-                    Adisyonu iptal et
+                    {lines.length === 0 ? 'Masayı kapat' : 'Adisyonu iptal et'}
                   </button>
                 )}
               </div>
@@ -446,10 +546,10 @@ export function OrderScreen() {
                   }
                 }}
               >
-                🧾 Fisi goster
+                🧾 Fişi göster
               </button>
               <button type="button" className="btn btn--primary btn--block" onClick={() => navigate('/masalar')}>
-                Masa planina don
+                Masa planına dön
               </button>
             </>
           )}
@@ -464,10 +564,13 @@ export function OrderScreen() {
           onPaid={(result: PaymentResult) => {
             setPayOpen(false);
             if (result.receipt) setReceipt(result.receipt);
+            if (result.state === 'COMPLETED') {
+              cfdChannel.postMessage({ type: 'PAYMENT_SUCCESS' });
+            }
             toast.show(
               result.state === 'COMPLETED'
                 ? `Fis kesildi${result.receiptNo ? ` · No ${result.receiptNo}` : ''}`
-                : 'Odeme kaydedildi',
+                : 'Ödeme kaydedildi',
               result.state === 'COMPLETED' ? 'success' : 'warn',
             );
             refresh();
@@ -476,6 +579,16 @@ export function OrderScreen() {
       )}
 
       {receipt && <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />}
+      {/* Odeme fisi aciksa o basilsin; ikisi ayni anda kagida dusmesin */}
+      {!closed && !receipt && <SiparisFisi order={data} />}
+
+      {cariOpen && (
+        <CariSecici
+          selectedId={data.account?.id ?? null}
+          onSelect={(account) => setAccount.mutate(account?.id ?? null)}
+          onClose={() => setCariOpen(false)}
+        />
+      )}
 
       {discountOpen && (
         <Modal
@@ -484,13 +597,19 @@ export function OrderScreen() {
           actions={
             <>
               <button type="button" className="btn" onClick={() => setDiscountOpen(false)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => setDiscount.mutate(Number(discountValue))}
-                disabled={setDiscount.isPending}
+                onClick={() =>
+                  setDiscount.mutate(
+                    discountType === 'PERCENT'
+                      ? { type: 'PERCENT', value: Number(discountValue) }
+                      : { type: 'AMOUNT', value: Math.round(decimalValue(discountValue) * 100) },
+                  )
+                }
+                disabled={setDiscount.isPending || decimalValue(discountValue) <= 0}
               >
                 Uygula
               </button>
@@ -498,27 +617,57 @@ export function OrderScreen() {
           }
         >
           <div className="chiprow" style={{ marginBottom: 12 }}>
-            {[5, 10, 15, 20, 25, 50].map((percent) => (
+            {(['PERCENT', 'AMOUNT'] as const).map((type) => (
               <button
-                key={percent}
+                key={type}
                 type="button"
-                className={`chip${discountValue === String(percent) ? ' chip--active' : ''}`}
-                onClick={() => setDiscountValue(String(percent))}
+                className={`chip${discountType === type ? ' chip--active' : ''}`}
+                onClick={() => {
+                  setDiscountType(type);
+                  setDiscountValue(type === 'PERCENT' ? '10' : '');
+                }}
               >
-                %{percent}
+                {type === 'PERCENT' ? 'Yüzde (%)' : 'Tutar (₺)'}
               </button>
             ))}
           </div>
-          <div className="field">
-            <label htmlFor="discount">Yuzde</label>
-            <input
-              id="discount"
-              className="input"
-              inputMode="numeric"
-              value={discountValue}
-              onChange={(event) => setDiscountValue(event.target.value)}
-            />
-          </div>
+          {discountType === 'PERCENT' ? (
+            <>
+              <div className="chiprow" style={{ marginBottom: 12 }}>
+                {[5, 10, 15, 20, 25, 50].map((percent) => (
+                  <button
+                    key={percent}
+                    type="button"
+                    className={`chip${discountValue === String(percent) ? ' chip--active' : ''}`}
+                    onClick={() => setDiscountValue(String(percent))}
+                  >
+                    %{percent}
+                  </button>
+                ))}
+              </div>
+              <div className="field">
+                <label htmlFor="discount">Yüzde</label>
+                <input
+                  id="discount"
+                  className="input"
+                  inputMode="numeric"
+                  value={discountValue}
+                  onChange={(event) => setDiscountValue(event.target.value)}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="field">
+              <label htmlFor="discount">İndirim tutarı</label>
+              <DecimalInput
+                id="discount"
+                value={discountValue}
+                onChange={setDiscountValue}
+                suffix="₺"
+                placeholder="0"
+              />
+            </div>
+          )}
         </Modal>
       )}
 
@@ -529,7 +678,7 @@ export function OrderScreen() {
           actions={
             <>
               <button type="button" className="btn" onClick={() => setEditQty(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -568,7 +717,7 @@ export function OrderScreen() {
               autoFocus
             />
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Tartiyla satilan urunlerde ondalik girilebilir: 0,856 · 1,25
+              Tartıyla satılan ürünlerde ondalık girilebilir: 0,856 · 1,25
             </span>
           </div>
         </Modal>
@@ -580,11 +729,11 @@ export function OrderScreen() {
             reasonFor.kind === 'void'
               ? 'Kalemi iptal et'
               : reasonFor.kind === 'treat'
-                ? 'Ikram et'
+                ? 'İkram et'
                 : 'Adisyonu iptal et'
           }
           label="Sebep"
-          confirmLabel={reasonFor.kind === 'treat' ? 'Ikram et' : 'Iptal et'}
+          confirmLabel={reasonFor.kind === 'treat' ? 'İkram et' : 'İptal et'}
           value={reason}
           onChange={setReason}
           onClose={() => setReasonFor(null)}

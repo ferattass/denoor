@@ -1,208 +1,129 @@
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Permission, formatTRY } from '@denoor/shared';
 import { useAuth } from '../../app/providers';
 import { api } from '../../lib/api';
-import type { DailyReport } from '../../lib/types';
+import type { DashboardReport } from '../../lib/types';
 
-interface TopProduct {
-  name: string;
-  quantity: number;
-  revenue: number;
-  orders: number;
-}
+/**
+ * Yonetim panosunun giris ekrani.
+ *
+ * Isletme sahibi girince ilk bunu gorur: uc birim (magaza, kafe, mutfak) icin
+ * birer kutu. Her kutu DEKOR degil, o birimin bugunku bir rakamini tasir —
+ * "bugun ne oldu" sorusunun cevabi tiklamadan once goruntude durur.
+ */
+const StoreIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 9l1.5-5h15L21 9" />
+    <path d="M3 9v11h18V9" />
+    <path d="M3 9a2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 005 0 2.5 2.5 0 004 0" />
+    <path d="M9 20v-6h6v6" />
+  </svg>
+);
 
-interface PendingDocument {
-  id: string;
-  state: string;
-  total: number;
-  createdAt: string;
-  order: { code: string } | null;
-  createdBy: { name: string };
-}
+const CafeIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 8h13v5a5 5 0 01-5 5H9a5 5 0 01-5-5V8z" />
+    <path d="M17 9h2.5a2.5 2.5 0 010 5H17" />
+    <path d="M8 2.5c-.6.8-.6 1.7 0 2.5M12 2.5c-.6.8-.6 1.7 0 2.5" />
+    <path d="M3 21h16" />
+  </svg>
+);
 
-const METHOD_LABEL: Record<string, string> = {
-  CASH: 'Nakit',
-  CARD: 'Kredi Karti',
-  MEAL_CARD: 'Yemek Karti',
-  TRANSFER: 'Havale',
-};
+const KitchenIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 11h12v6a3 3 0 01-3 3H9a3 3 0 01-3-3v-6z" />
+    <path d="M4 11h16" />
+    <path d="M8 11V8a4 4 0 018 0v3" />
+    <path d="M12 4V2.5" />
+  </svg>
+);
 
 export function AdminPanel() {
-  const { can } = useAuth();
+  const { session, can } = useAuth();
+  // Kasada oturan kisi yalnizca kendi tarafinin kutusunu gorur: magaza
+  // tezgahinda kafe ve mutfak kutusu cikmaz. Yonetim hepsini gorur.
+  const kafeGorur = can(Permission.REPORT_CAFE);
+  const magazaGorur = can(Permission.STORE_COUNT);
 
-  const daily = useQuery({
-    queryKey: ['reports', 'daily'],
-    queryFn: () => api.get<DailyReport>('/reports/daily'),
-    refetchInterval: 60_000,
+  const dashboard = useQuery({
+    queryKey: ['reports', 'dashboard'],
+    queryFn: () => api.get<DashboardReport>('/reports/dashboard'),
   });
 
-  const top = useQuery({
-    queryKey: ['reports', 'top'],
-    queryFn: () => api.get<TopProduct[]>('/reports/top-products?limit=8'),
-  });
-
-  const stockValue = useQuery({
-    queryKey: ['reports', 'stock-value'],
-    queryFn: () => api.get<{ kitchenValue: number; storeValue: number; total: number; storeUnits: number }>(
-      '/reports/stock-value',
-    ),
-    enabled: can(Permission.REPORT_FINANCE),
-  });
-
-  const pending = useQuery({
-    queryKey: ['payments', 'pending'],
-    queryFn: () => api.get<PendingDocument[]>('/payments/pending'),
-    refetchInterval: 60_000,
-  });
-
-  const critical = useQuery({
-    queryKey: ['inventory', 'critical'],
-    queryFn: () => api.get<Array<{ id: string; name: string; currentQty: string; unit: string }>>(
-      '/inventory/critical',
-    ),
-  });
-
-  const report = daily.data;
+  const today = dashboard.data?.today;
+  const critical = dashboard.data?.attention.criticalStock ?? 0;
 
   return (
     <div className="content">
       <div className="page-head">
-        <h1>Gunluk Ozet</h1>
-        <span className="badge">{new Date().toLocaleDateString('tr-TR')}</span>
+        <div>
+          <h1>Merhaba, {session?.user.name}</h1>
+          <p style={{ color: 'var(--text-muted)', margin: '2px 0 0' }}>
+            İşletmenin bugünkü durumu. Ayrıntı için bir birim seçin.
+          </p>
+        </div>
+        {dashboard.isFetching && <span className="badge badge--navy">yenileniyor</span>}
       </div>
 
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="stat__label">Toplam Ciro</div>
-          <div className="stat__value">{formatTRY(report?.revenue.total ?? 0)}</div>
-          <div className="stat__hint">
-            Kafe {formatTRY(report?.revenue.cafe ?? 0)} · Magaza {formatTRY(report?.revenue.store ?? 0)}
+      <div className="tiles">
+        {magazaGorur && (
+        <Link to="/panel/magaza-takibi" className="tile tile--store">
+          <div className="tile__head">
+            <span className="tile__icon">
+              <StoreIcon />
+            </span>
+            <h2 className="tile__title">Mağaza</h2>
           </div>
-        </div>
-        <div className="stat">
-          <div className="stat__label">Satis Adedi</div>
-          <div className="stat__value">
-            {(report?.counts.cafeOrders ?? 0) + (report?.counts.storeSales ?? 0)}
-          </div>
-          <div className="stat__hint">{report?.counts.openOrders ?? 0} acik adisyon</div>
-        </div>
-        <div className="stat">
-          <div className="stat__label">Gider</div>
-          <div className="stat__value">{formatTRY(report?.expenses ?? 0)}</div>
-        </div>
-        {can(Permission.REPORT_FINANCE) && (
-          <div className="stat">
-            <div className="stat__label">Kaba Kar</div>
-            <div className="stat__value">{formatTRY(report?.grossProfit ?? 0)}</div>
-            <div className="stat__hint">Ciro - gider</div>
-          </div>
-        )}
-        {can(Permission.REPORT_FINANCE) && stockValue.data && (
-          <div className="stat">
-            <div className="stat__label">Stok Degeri</div>
-            <div className="stat__value">{formatTRY(stockValue.data.total)}</div>
-            <div className="stat__hint">
-              Mutfak {formatTRY(stockValue.data.kitchenValue)} · magaza {stockValue.data.storeUnits} adet
+          <p className="tile__desc">Satışlar, ürün ve beden durumu, ciro.</p>
+          <div className="tile__foot">
+            <div className="tile__metric">
+              <b>{formatTRY(today?.storeRevenue ?? 0)}</b>
+              <span>Bugün</span>
             </div>
+            <span className="tile__go">Takibi aç →</span>
           </div>
+        </Link>
         )}
-        <div className="stat">
-          <div className="stat__label">Iskonto + Ikram</div>
-          <div className="stat__value">
-            {formatTRY((report?.discounts ?? 0) + (report?.treats ?? 0))}
+
+        {kafeGorur && (
+        <Link to="/panel/kafe-takibi" className="tile tile--cafe">
+          <div className="tile__head">
+            <span className="tile__icon">
+              <CafeIcon />
+            </span>
+            <h2 className="tile__title">Kafe</h2>
           </div>
-        </div>
+          <p className="tile__desc">Adisyonlar, masalar, saatlik yoğunluk, tahsilat.</p>
+          <div className="tile__foot">
+            <div className="tile__metric">
+              <b>{formatTRY(today?.cafeRevenue ?? 0)}</b>
+              <span>{today?.orders ?? 0} adisyon</span>
+            </div>
+            <span className="tile__go">Takibi aç →</span>
+          </div>
+        </Link>
+        )}
+
+        {kafeGorur && (
+        <Link to="/panel/mutfak-takibi" className="tile tile--kitchen">
+          <div className="tile__head">
+            <span className="tile__icon">
+              <KitchenIcon />
+            </span>
+            <h2 className="tile__title">Mutfak</h2>
+          </div>
+          <p className="tile__desc">Stok girişleri, fireler, kritik malzemeler.</p>
+          <div className="tile__foot">
+            <div className="tile__metric">
+              <b style={{ color: critical > 0 ? 'var(--red)' : undefined }}>{critical}</b>
+              <span>Kritik malzeme</span>
+            </div>
+            <span className="tile__go">Takibi aç →</span>
+          </div>
+        </Link>
+        )}
       </div>
-
-      {(pending.data ?? []).length > 0 && (
-        <>
-          <div className="section-title">Fisi bekleyen odemeler</div>
-          <table className="table" style={{ marginBottom: 18 }}>
-            <thead>
-              <tr>
-                <th>Adisyon</th>
-                <th>Kasiyer</th>
-                <th>Durum</th>
-                <th className="num">Tutar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(pending.data ?? []).map((document) => (
-                <tr key={document.id}>
-                  <td>{document.order?.code ?? 'Magaza'}</td>
-                  <td>{document.createdBy.name}</td>
-                  <td>
-                    <span className="badge badge--warn">
-                      {document.state === 'OFFLINE' ? 'Yazarkasa cevrimdisiydi' : document.state}
-                    </span>
-                  </td>
-                  <td className="num">{formatTRY(document.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      {(critical.data ?? []).length > 0 && (
-        <>
-          <div className="section-title">Kritik stok</div>
-          <div className="chiprow" style={{ marginBottom: 18 }}>
-            {(critical.data ?? []).map((item) => (
-              <span key={item.id} className="chip" style={{ borderColor: 'var(--red)' }}>
-                {item.name}: {Number(item.currentQty)}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-
-      <div className="section-title">Odeme turune gore</div>
-      <table className="table" style={{ marginBottom: 18, maxWidth: 520 }}>
-        <thead>
-          <tr>
-            <th>Tur</th>
-            <th className="num">Adet</th>
-            <th className="num">Tutar</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(report?.byPaymentMethod ?? []).map((row) => (
-            <tr key={row.method}>
-              <td>{METHOD_LABEL[row.method] ?? row.method}</td>
-              <td className="num">{row.count}</td>
-              <td className="num">{formatTRY(row.amount)}</td>
-            </tr>
-          ))}
-          {(report?.byPaymentMethod ?? []).length === 0 && (
-            <tr>
-              <td colSpan={3} style={{ color: 'var(--text-muted)' }}>
-                Bugun odeme yok
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-
-      <div className="section-title">En cok satanlar (son 30 gun)</div>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Urun</th>
-            <th className="num">Adet</th>
-            <th className="num">Ciro</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(top.data ?? []).map((row) => (
-            <tr key={row.name}>
-              <td>{row.name}</td>
-              <td className="num">{row.quantity}</td>
-              <td className="num">{formatTRY(row.revenue)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

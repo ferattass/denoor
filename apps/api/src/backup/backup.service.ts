@@ -208,7 +208,7 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
       '--format=custom',
       '--no-owner',
       '--no-privileges',
-      `--dbname=${this.env.BACKUP_DATABASE_URL ?? this.env.DATABASE_URL}`,
+      ...pgDumpConnectionArgs(this.env.BACKUP_DATABASE_URL ?? this.env.DATABASE_URL),
     ];
 
     const child = spawn(command, args, { windowsHide: true });
@@ -265,4 +265,24 @@ export class BackupService implements OnModuleInit, OnModuleDestroy {
     };
     return this.last;
   }
+}
+
+/**
+ * Prisma baglanti adresini pg_dump'in anlayacagi hale getirir.
+ *
+ * Prisma adresin sonuna `?schema=public` ister; libpq bu parametreyi tanimaz
+ * ve pg_dump "invalid URI query parameter" diyerek hic yedek almaz. Canlida
+ * gece yedegi bu yuzden gunlerce sessizce alinmadi. Sema parametresi adresten
+ * cikarilir; varsayilan disinda bir semaysa --schema olarak verilir.
+ */
+export function pgDumpConnectionArgs(databaseUrl: string): string[] {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    return [`--dbname=${databaseUrl}`];
+  }
+  const schema = url.searchParams.get('schema');
+  url.searchParams.delete('schema');
+  return [`--dbname=${url.toString()}`, ...(schema && schema !== 'public' ? [`--schema=${schema}`] : [])];
 }

@@ -77,7 +77,6 @@ export class StaffService {
     const allowed = effectivePermissions({
       role: auth.role,
       deviceType: auth.deviceType,
-      managerCanSeeFinance: settings.managerCanSeeFinance,
     });
     const canSeeAll = allowed.has(Permission.STAFF_TIMESHEET_ALL);
     const canSeeSalary = allowed.has(Permission.STAFF_SALARY_VIEW);

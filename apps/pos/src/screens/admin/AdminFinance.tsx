@@ -46,7 +46,7 @@ export function AdminFinance() {
   const dayBars = (series.data ?? []).map((point) => ({
     label: new Date(point.day).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' }),
     value: point.cafe + point.store,
-    hint: `${new Date(point.day).toLocaleDateString('tr-TR')} — kafe ${formatTRY(point.cafe)}, magaza ${formatTRY(point.store)}`,
+    hint: `${new Date(point.day).toLocaleDateString('tr-TR')} — kafe ${formatTRY(point.cafe)}, mağaza ${formatTRY(point.store)}`,
   }));
 
   // Tek saatte satis olsa bile gunun tamami cizilir; yoksa tek sutun butun
@@ -92,7 +92,7 @@ export function AdminFinance() {
           <div className="stat__hint">Tuketilen + zayi olan</div>
         </div>
         <div className="stat">
-          <div className="stat__label">Kar</div>
+          <div className="stat__label">Kâr</div>
           <div className="stat__value" style={{ color: profit < 0 ? 'var(--red)' : 'var(--green-mid)' }}>
             {formatTRY(profit)}
           </div>
@@ -117,11 +117,11 @@ export function AdminFinance() {
 
       <div className="cards-2">
         <div className="card card__body">
-          <p className="section-title">Gunluk ciro</p>
+          <p className="section-title">Günlük ciro</p>
           <BarChart bars={dayBars} format={lira} />
         </div>
         <div className="card card__body">
-          <p className="section-title">Saatlik yogunluk</p>
+          <p className="section-title">Saatlik yoğunluk</p>
           <BarChart bars={hourBars} format={lira} tone="navy" emptyText="Bu aralikta kapanmis adisyon yok" />
         </div>
       </div>
@@ -130,7 +130,7 @@ export function AdminFinance() {
         <div className="card card__body">
           <p className="section-title">Giderler</p>
           {(data?.expenses.byCategory ?? []).length === 0 ? (
-            <div className="empty">Gider girilmemis</div>
+            <div className="empty">Gider girilmemiş</div>
           ) : (
             [...(data?.expenses.byCategory ?? [])]
               .sort((a, b) => b.amount - a.amount)
@@ -144,9 +144,9 @@ export function AdminFinance() {
         </div>
 
         <div className="card card__body">
-          <p className="section-title">En cok satanlar</p>
+          <p className="section-title">En çok satanlar</p>
           {(top.data ?? []).length === 0 ? (
-            <div className="empty">Satis yok</div>
+            <div className="empty">Satış yok</div>
           ) : (
             (top.data ?? []).map((row) => (
               <div className="kv" key={row.name}>

@@ -20,7 +20,7 @@ const METHOD_LABEL: Record<string, string> = {
   CASH: 'Nakit',
   CARD: 'Kart',
   TRANSFER: 'Havale',
-  MEAL_CARD: 'Yemek Karti',
+  MEAL_CARD: 'Yemek Kartı',
 };
 
 export function AdminExpenses() {
@@ -85,8 +85,8 @@ export function AdminExpenses() {
           <tr>
             <th>Tarih</th>
             <th>Kategori</th>
-            <th>Aciklama</th>
-            <th>Odeme</th>
+            <th>Açıklama</th>
+            <th>Ödeme</th>
             <th>Kaydeden</th>
             <th className="num">Tutar</th>
           </tr>
@@ -105,7 +105,7 @@ export function AdminExpenses() {
           {(expenses.data ?? []).length === 0 && (
             <tr>
               <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
-                Kayit yok
+                Kayıt yok
               </td>
             </tr>
           )}
@@ -119,7 +119,7 @@ export function AdminExpenses() {
           actions={
             <>
               <button type="button" className="btn" onClick={() => setOpen(false)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -148,7 +148,7 @@ export function AdminExpenses() {
             </datalist>
           </div>
           <div className="field">
-            <label htmlFor="desc">Aciklama</label>
+            <label htmlFor="desc">Açıklama</label>
             <input
               id="desc"
               className="input"
@@ -166,7 +166,7 @@ export function AdminExpenses() {
             />
           </div>
           <div className="field">
-            <label htmlFor="method">Odeme turu</label>
+            <label htmlFor="method">Ödeme türü</label>
             <select
               id="method"
               className="input"

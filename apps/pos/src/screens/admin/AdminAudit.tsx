@@ -13,37 +13,37 @@ import type { AuditRow } from '../../lib/types';
  */
 const GROUPS: Array<{ key: string; label: string }> = [
   { key: '', label: 'Hepsi' },
-  { key: 'order.discount', label: 'Iskonto' },
-  { key: 'order.line.treat', label: 'Ikram' },
-  { key: 'order.line.void', label: 'Satir iptali' },
+  { key: 'order.discount', label: 'İskonto' },
+  { key: 'order.line.treat', label: 'İkram' },
+  { key: 'order.line.void', label: 'Satır iptali' },
   { key: 'order.cancel', label: 'Adisyon iptali' },
   { key: 'payment', label: 'Odeme / iade' },
-  { key: 'store', label: 'Magaza' },
+  { key: 'store', label: 'Mağaza' },
   { key: 'shift', label: 'Kasa' },
   { key: 'expense', label: 'Gider' },
   { key: 'staff', label: 'Puantaj' },
-  { key: 'user', label: 'Kullanici' },
+  { key: 'user', label: 'Kullanıcı' },
   { key: 'backup', label: 'Yedek' },
 ];
 
 const ACTION_LABEL: Record<string, string> = {
-  'order.discount': 'Iskonto uygulandi',
-  'order.line.treat': 'Ikram edildi',
-  'order.line.void': 'Satir iptal edildi',
+  'order.discount': 'İskonto uygulandı',
+  'order.line.treat': 'İkram edildi',
+  'order.line.void': 'Satır iptal edildi',
   'order.cancel': 'Adisyon iptal edildi',
-  'order.move_table': 'Masa degistirildi',
-  'payment.take': 'Odeme alindi',
-  'payment.refund': 'Iade yapildi',
-  'store.payment': 'Magaza satisi',
-  'store.return': 'Magaza iadesi',
-  'store.stock_adjust': 'Magaza stogu duzeltildi',
+  'order.move_table': 'Masa değiştirildi',
+  'payment.take': 'Ödeme alındı',
+  'payment.refund': 'İade yapıldı',
+  'store.payment': 'Mağaza satışı',
+  'store.return': 'Mağaza iadesi',
+  'store.stock_adjust': 'Mağaza stoğu düzeltildi',
   'expense.create': 'Gider girildi',
-  'shift.open': 'Kasa acildi',
-  'shift.close': 'Gun sonu alindi',
-  'staff.timesheet_adjust': 'Puantaj duzeltildi',
-  'user.create': 'Kullanici eklendi',
-  'user.update': 'Kullanici degistirildi',
-  'backup.run': 'Yedek alindi',
+  'shift.open': 'Kasa açıldı',
+  'shift.close': 'Gün sonu alındı',
+  'staff.timesheet_adjust': 'Puantaj düzeltildi',
+  'user.create': 'Kullanıcı eklendi',
+  'user.update': 'Kullanıcı değiştirildi',
+  'backup.run': 'Yedek alındı',
   'backup.failed': 'Yedek ALINAMADI',
 };
 
@@ -59,17 +59,17 @@ function entityText(entity: string | null, entityId: string | null): string {
 /** Kayit turleri — tabloda Ingilizce model adi gorunmesin */
 const ENTITY_LABEL: Record<string, string> = {
   Order: 'Adisyon',
-  OrderLine: 'Adisyon satiri',
-  Payment: 'Odeme',
+  OrderLine: 'Adisyon satırı',
+  Payment: 'Ödeme',
   FiscalDocument: 'Mali belge',
   Shift: 'Kasa',
   Expense: 'Gider',
-  StoreSale: 'Magaza satisi',
-  StoreReturn: 'Magaza iadesi',
-  StoreVariant: 'Magaza urunu',
+  StoreSale: 'Mağaza satışı',
+  StoreReturn: 'Mağaza iadesi',
+  StoreVariant: 'Mağaza ürünü',
   Ingredient: 'Malzeme',
-  Product: 'Urun',
-  User: 'Kullanici',
+  Product: 'Ürün',
+  User: 'Kullanıcı',
   Device: 'Cihaz',
   TimeEntry: 'Puantaj',
   backup: 'Yedek',
@@ -83,8 +83,8 @@ const FIELD_LABEL: Record<string, string> = {
   price: 'fiyat',
   unitPrice: 'birim fiyat',
   tendered: 'verilen',
-  change: 'para ustu',
-  method: 'odeme',
+  change: 'para üstü',
+  method: 'ödeme',
   category: 'kategori',
   reason: 'sebep',
   note: 'not',
@@ -95,17 +95,17 @@ const FIELD_LABEL: Record<string, string> = {
   name: 'ad',
   role: 'rol',
   zReportNo: 'Z no',
-  receiptNo: 'fis no',
-  difference: 'kasa farki',
+  receiptNo: 'fiş no',
+  difference: 'kasa farkı',
   countedCash: 'sayilan',
-  expectedCash: 'olmasi gereken',
-  openingFloat: 'acilis parasi',
-  discountType: 'iskonto turu',
+  expectedCash: 'olması gereken',
+  openingFloat: 'açılış parası',
+  discountType: 'iskonto türü',
   discountValue: 'iskonto',
-  value: 'deger',
+  value: 'değer',
   bytes: 'boyut',
   trigger: 'baslatan',
-  uploaded: 'buluta yuklendi',
+  uploaded: 'buluta yüklendi',
   error: 'hata',
   minutes: 'dakika',
   active: 'aktif',
@@ -129,20 +129,21 @@ const MONEY_FIELDS = new Set([
 const VALUE_LABEL: Record<string, string> = {
   CASH: 'Nakit',
   CARD: 'Kart',
-  MEAL_CARD: 'Yemek karti',
+  MEAL_CARD: 'Yemek kartı',
   TRANSFER: 'Havale',
-  TREAT: 'Ikram',
-  SALE: 'Satis',
-  RETURN: 'Iade',
-  REFUND: 'Iade',
+  TREAT: 'İkram',
+  ACCOUNT: 'Cari',
+  SALE: 'Satış',
+  RETURN: 'İade',
+  REFUND: 'İade',
   COMPLETED: 'kesildi',
-  OFFLINE: 'fisi bekliyor',
+  OFFLINE: 'fişi bekliyor',
   FAILED: 'basarisiz',
   PENDING: 'sirada',
   IN_PROGRESS: 'cihazda',
-  PERCENT: 'yuzde',
+  PERCENT: 'yüzde',
   AMOUNT: 'tutar',
-  otomatik: 'gece yedegi',
+  otomatik: 'gece yedeği',
   elle: 'elle',
 };
 
@@ -181,7 +182,7 @@ export function AdminAudit() {
   return (
     <div className="content">
       <div className="page-head">
-        <h1>Islem Gunlugu</h1>
+        <h1>İşlem Günlüğü</h1>
         <span className="badge badge--navy">{(logs.data ?? []).length} kayit</span>
         <select
           className="input"
@@ -214,8 +215,8 @@ export function AdminAudit() {
             <th>Zaman</th>
             <th>Kim</th>
             <th>Cihaz</th>
-            <th>Islem</th>
-            <th>Kayit</th>
+            <th>İşlem</th>
+            <th>Kayıt</th>
             <th>Detay</th>
           </tr>
         </thead>
@@ -238,7 +239,7 @@ export function AdminAudit() {
           {(logs.data ?? []).length === 0 && (
             <tr>
               <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
-                Kayit yok
+                Kayıt yok
               </td>
             </tr>
           )}

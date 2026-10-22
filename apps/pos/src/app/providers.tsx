@@ -13,6 +13,9 @@ import { api, tokens } from '../lib/api';
 import { connectRealtime, type RealtimeStatus } from '../lib/realtime';
 import type { Session } from '../lib/types';
 
+/** Musteri ekrani (ayri pencere) kafenin adini buradan okur */
+export const ISLETME_ADI_KEY = 'orvia_isletme_adi';
+
 /* ----------------------------------------------------------------- toast */
 
 interface Toast {
@@ -93,6 +96,20 @@ function AuthProvider({ children, client }: { children: ReactNode; client: Query
   const [realtime, setRealtime] = useState<RealtimeStatus>('connecting');
   const toast = useToast();
 
+  // Sekme adi ve musteri ekrani kafenin kendi adini gosterir; giris oncesi
+  // DENOOR. Musteri ekrani ayri pencerede oldugu icin adi
+  // localStorage'dan okur.
+  const isletmeAdi = session?.tenant?.name ?? null;
+  useEffect(() => {
+    if (!isletmeAdi) return;
+    document.title = isletmeAdi;
+    try {
+      localStorage.setItem(ISLETME_ADI_KEY, isletmeAdi);
+    } catch {
+      // gizli pencere vb. — musteri ekrani DENOOR yazar
+    }
+  }, [isletmeAdi]);
+
   // Sayfa yenilendiginde acik oturumu geri yukle
   useEffect(() => {
     let cancelled = false;
@@ -141,7 +158,13 @@ function AuthProvider({ children, client }: { children: ReactNode; client: Query
       { userId, pin },
     );
     tokens.setSession(result.accessToken, result.refreshToken);
-    setSession({ user: result.user, device: result.device, permissions: result.permissions });
+    setSession({
+      user: result.user,
+      device: result.device,
+      outlet: result.outlet,
+      tenant: result.tenant,
+      permissions: result.permissions,
+    });
   }, []);
 
   const logout = useCallback(() => {

@@ -32,3 +32,16 @@ coverage/
 playwright-report/
 test-results/
 .playwright-mcp/
+
+# kasa cihazina ozel — her cihazda farkli, depoya girmez
+infra/kasa-adresi.txt
+infra/kasa-profili/
+prod.env
+
+# kasa programi guncelleme dosyalari — derleme ciktisi, VPS'e elle kopyalanir
+infra/guncelleme/*
+!infra/guncelleme/.gitkeep
+
+# Derleme ciktilari ve arsivler (depoya girmez)
+desktop/cikti/
+*.tar.gz

@@ -25,9 +25,10 @@ interface Summary {
 
 const METHOD_LABEL: Record<string, string> = {
   CASH: 'Nakit',
-  CARD: 'Kredi Karti',
-  MEAL_CARD: 'Yemek Karti',
+  CARD: 'Kredi Kartı',
+  MEAL_CARD: 'Yemek Kartı',
   TRANSFER: 'Havale',
+  ACCOUNT: 'Cari (veresiye)',
 };
 
 /**
@@ -57,14 +58,14 @@ export function DayEnd() {
   });
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const openShift = useMutation({
     mutationFn: () =>
       api.post('/shifts/open', { openingFloat: toKurus(decimalValue(openingFloat)) }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['shift'] });
-      toast.show('Kasa acildi', 'success');
+      toast.show('Kasa açıldı', 'success');
       setOpeningFloat('');
     },
     onError: fail,
@@ -83,8 +84,8 @@ export function DayEnd() {
     onSuccess: (data) => {
       void client.invalidateQueries({ queryKey: ['shift'] });
       setResult({ difference: data.difference, zNo: data.shift.zReportNo });
-      if (data.deviceError) toast.show(`Z raporu alinamadi: ${data.deviceError}`, 'warn');
-      else toast.show('Gun sonu alindi', 'success');
+      if (data.deviceError) toast.show(`Z raporu alınamadı: ${data.deviceError}`, 'warn');
+      else toast.show('Gün sonu alındı', 'success');
     },
     onError: fail,
   });
@@ -93,15 +94,14 @@ export function DayEnd() {
     return (
       <div className="content">
         <div className="page-head">
-          <h1>Kasa Acilisi</h1>
+          <h1>🌅 Gün Başı (Kasa Açılışı)</h1>
         </div>
-        <div className="card" style={{ padding: 18, maxWidth: 460 }}>
-          <p style={{ marginTop: 0, color: 'var(--text-muted)' }}>
-            Satis yapabilmek icin once kasayi acmalisiniz. Kasada bulunan baslangic
-            parasini girin.
+        <div className="card" style={{ padding: 24, maxWidth: 500 }}>
+          <p style={{ marginTop: 0, color: 'var(--text-muted)', fontSize: '1.05rem' }}>
+            Satış yapabilmek ve sipariş alabilmek için sabah kasada bulunan başlangıç (açılış) parasını girip günü başlatın.
           </p>
-          <div className="field">
-            <label htmlFor="float">Kasadaki para (TL)</label>
+          <div className="field" style={{ marginTop: 20 }}>
+            <label htmlFor="float" style={{ fontWeight: 'bold' }}>Kasadaki Açılış Parası (TL)</label>
             <DecimalInput
               id="float"
               value={openingFloat}
@@ -113,10 +113,11 @@ export function DayEnd() {
           <button
             type="button"
             className="btn btn--send btn--block btn--lg"
+            style={{ marginTop: 24, padding: '14px 20px', fontSize: '1.1rem' }}
             disabled={openShift.isPending}
             onClick={() => openShift.mutate()}
           >
-            Kasayi Ac
+            🚀 Günü Başlat (Kasayı Aç)
           </button>
         </div>
       </div>
@@ -130,31 +131,45 @@ export function DayEnd() {
   return (
     <div className="content">
       <div className="page-head">
-        <h1>Gun Sonu</h1>
+        <h1>Gün Sonu</h1>
         <span className="badge badge--navy">
           Kasa {new Date(shift.data.openedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}'de acildi
         </span>
       </div>
 
+      {shift.data.stale && (
+        <div className="subscription-bar subscription-bar--danger" role="alert">
+          ⚠️ Bu kasa{' '}
+          {new Date(shift.data.openedAt).toLocaleString('tr-TR', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}{' '}
+          tarihinde açılmış ve kapatılmamış. Bugün satış yapılamaz: önce aşağıdan gün sonunu alın,
+          sonra bugünün kasasını açın.
+        </div>
+      )}
+
       {totals && (
         <>
           <div className="stat-grid">
             <div className="stat">
-              <div className="stat__label">Toplam Satis</div>
+              <div className="stat__label">Toplam Satış</div>
               <div className="stat__value">{formatTRY(totals.salesTotal)}</div>
               <div className="stat__hint">
                 {totals.orderCount} adisyon · {totals.storeSaleCount} magaza satisi
               </div>
             </div>
             <div className="stat">
-              <div className="stat__label">Kasada Olmasi Gereken</div>
+              <div className="stat__label">Kasada Olması Gereken</div>
               <div className="stat__value">{formatTRY(totals.expectedCash)}</div>
               <div className="stat__hint">
                 Acilis {formatTRY(totals.openingFloat)} + nakit {formatTRY(totals.cashSales)}
               </div>
             </div>
             <div className="stat">
-              <div className="stat__label">Iskonto + Ikram</div>
+              <div className="stat__label">İskonto + İkram</div>
               <div className="stat__value">{formatTRY(totals.discountTotal + totals.treatTotal)}</div>
               <div className="stat__hint">
                 Iskonto {formatTRY(totals.discountTotal)} · ikram {formatTRY(totals.treatTotal)}
@@ -166,7 +181,7 @@ export function DayEnd() {
             </div>
           </div>
 
-          <div className="section-title">Odeme turune gore</div>
+          <div className="section-title">Ödeme türüne göre</div>
           <table className="table" style={{ marginBottom: 18, maxWidth: 520 }}>
             <thead>
               <tr>
@@ -189,7 +204,7 @@ export function DayEnd() {
       )}
 
       <div className="card" style={{ padding: 18, maxWidth: 460 }}>
-        <div className="section-title">Kasa Sayimi</div>
+        <div className="section-title">Kasa Sayımı</div>
         <div className="field">
           <label htmlFor="counted">Sayilan nakit (TL)</label>
           <DecimalInput id="counted" value={countedCash} onChange={setCountedCash} suffix="₺" />
@@ -206,7 +221,7 @@ export function DayEnd() {
         )}
 
         <div className="field">
-          <label htmlFor="notes">Not (istege bagli)</label>
+          <label htmlFor="notes">Not (isteğe bağlı)</label>
           <input
             id="notes"
             className="input"
@@ -221,11 +236,11 @@ export function DayEnd() {
           disabled={counted === null || closeShift.isPending}
           onClick={() => closeShift.mutate(false)}
         >
-          {closeShift.isPending ? 'Z raporu aliniyor...' : 'Gun Sonunu Al'}
+          {closeShift.isPending ? 'Z raporu alınıyor...' : 'Gün Sonunu Al'}
         </button>
 
         <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 0 }}>
-          Acik adisyon varsa uyari verilir. Yine de kapatmak isterseniz uyaridan sonra
+          Açık adisyon varsa uyarı verilir. Yine de kapatmak isterseniz uyarıdan sonra
           tekrar deneyin.
         </p>
         <button
@@ -235,18 +250,18 @@ export function DayEnd() {
           disabled={counted === null || closeShift.isPending}
           onClick={() => closeShift.mutate(true)}
         >
-          Uyarilari gecerek kapat
+          Uyarıları geçerek kapat
         </button>
       </div>
 
       {result && (
         <div className="card" style={{ padding: 18, marginTop: 18, maxWidth: 460 }}>
-          <div className="stat__label">Gun sonu alindi</div>
+          <div className="stat__label">Gün sonu alındı</div>
           <div className="stat__value">
             {result.difference === 0 ? 'Kasa tuttu' : formatTRY(Math.abs(result.difference))}
           </div>
           <div className="stat__hint">
-            {result.zNo ? `Z raporu no: ${result.zNo}` : 'Z raporu cihazdan alinamadi'}
+            {result.zNo ? `Z raporu no: ${result.zNo}` : 'Z raporu cihazdan alınamadı'}
           </div>
         </div>
       )}

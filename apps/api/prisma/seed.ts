@@ -7,8 +7,21 @@
  */
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { hashPin } from '../src/common/crypto';
+import { tenantExtension } from '../src/prisma/tenant.extension';
+import { runAsSystem, runAsTenant } from '../src/prisma/tenant-context';
 
-const prisma = new PrismaClient();
+// Sunucudaki ile AYNI sorgu katmani kullanilir: boylece seed sirasinda
+// tenantId'yi tek tek yazmak gerekmez ve isletme sinirinin gercekten
+// calistigi her kurulumda dogrulanmis olur.
+const prisma = new PrismaClient().$extends(tenantExtension());
+
+/** Baslangic kafesi. Ikinci bir kafe icin platform panelinden "Yeni kafe" kullanilir. */
+const TENANT_SLUG = process.env.SEED_TENANT_SLUG ?? 'denoor-merkez';
+const TENANT_NAME = process.env.SEED_TENANT_NAME ?? 'DENOOR';
+
+/** DENOOR ekibinin ilk yonetici hesabi (platform paneli girisi) */
+const PLATFORM_EMAIL = process.env.SEED_PLATFORM_EMAIL ?? 'yonetim@denoor.local';
+const PLATFORM_PASSWORD = process.env.SEED_PLATFORM_PASSWORD ?? 'denoor-degistir';
 
 /** TL -> kurus */
 const tl = (value: number): number => Math.round(value * 100);
@@ -20,24 +33,70 @@ async function seedSettings(): Promise<void> {
   const settings: Record<string, Prisma.InputJsonValue> = {
     businessName: 'DENOOR',
     receiptFooter: ['Bizi tercih ettiginiz icin tesekkurler', 'Afiyet olsun'],
-    managerCanSeeFinance: false,
-    staffCanDiscount: false,
     maxDiscountPercent: 50,
     autoDeductRecipes: true,
     cashDifferenceWarning: tl(50),
   };
+  const tenantId = await tenantIdBySlug();
   for (const [key, value] of Object.entries(settings)) {
-    await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    await prisma.setting.upsert({
+      where: { tenantId_key: { tenantId, key } },
+      create: { key, value },
+      update: { value },
+    });
   }
 }
 
+/**
+ * Baslangic birimleri: alt katta kafe, ust katta magaza.
+ * Isletmenin baska subeleri varsa panelden eklenir.
+ */
+/**
+ * Birim id'leri seed calisirken belirlenir.
+ *
+ * Sabit id kullanilamaz: goc sirasinda birimler zaten olusmus olabilir
+ * ("Kafe" adi isletme icinde benzersizdir). Bu yuzden ADA gore aranir,
+ * yoksa acilir. Boylece seed hem bos kuruluma hem gocmus kuruluma uyar.
+ */
+let OUTLET_CAFE = '';
+let OUTLET_STORE = '';
+
+async function seedOutlets(): Promise<void> {
+  const outlets = [
+    { name: 'Kafe', kind: 'CAFE' as const, code: 'KAFE', sortOrder: 1 },
+    { name: 'Magaza', kind: 'STORE' as const, code: 'MGZ', sortOrder: 2 },
+  ];
+
+  for (const outlet of outlets) {
+    const existing = await prisma.outlet.findFirst({ where: { name: outlet.name } });
+    const saved = existing
+      ? await prisma.outlet.update({
+          where: { id: existing.id },
+          data: { kind: outlet.kind, code: outlet.code },
+        })
+      : await prisma.outlet.create({ data: outlet });
+
+    if (outlet.kind === 'CAFE') OUTLET_CAFE = saved.id;
+    else OUTLET_STORE = saved.id;
+  }
+}
+
+/**
+ * Baslangic kadrosu.
+ *
+ * Roller istasyona gore: kafede TEK hesap vardir (kasa gun boyu acik kalir),
+ * mutfak ve magazada kisi secilir cunku stok hareketi ve puantaj kisiye
+ * yazilir. Isletme sahipleri kasada gorunmez; uzaktan yonetim panelinden
+ * baglanir.
+ */
 async function seedUsers(): Promise<void> {
   const people = [
-    { id: 'u-serkan', name: 'Serkan Yilmaz', role: 'ADMIN' as const, pin: '1111', hourlyRate: 0 },
-    { id: 'u-kerem', name: 'Kerem Aslan', role: 'MANAGER' as const, pin: '2222', hourlyRate: tl(190) },
-    { id: 'u-ahmet', name: 'Ahmet Kaya', role: 'STAFF' as const, pin: '3333', hourlyRate: tl(135) },
-    { id: 'u-mehmet', name: 'Mehmet Demir', role: 'STAFF' as const, pin: '4444', hourlyRate: tl(150) },
-    { id: 'u-ayse', name: 'Ayse Celik', role: 'STAFF' as const, pin: '5555', hourlyRate: tl(140) },
+    { id: 'u-sahip1', name: 'Isletme Sahibi 1', role: 'SAHIP' as const, pin: '1111', hourlyRate: 0 },
+    { id: 'u-sahip2', name: 'Isletme Sahibi 2', role: 'SAHIP' as const, pin: '2222', hourlyRate: 0 },
+    { id: 'u-kafe', name: 'Kafe', role: 'KAFE' as const, pin: '3333', hourlyRate: 0 },
+    { id: 'u-magaza', name: 'Magaza', role: 'MAGAZA' as const, pin: '4444', hourlyRate: tl(150) },
+    { id: 'u-mutfak1', name: 'Mutfak 1', role: 'MUTFAK' as const, pin: '5555', hourlyRate: tl(160) },
+    { id: 'u-mutfak2', name: 'Mutfak 2', role: 'MUTFAK' as const, pin: '6666', hourlyRate: tl(160) },
   ];
 
   for (const person of people) {
@@ -56,15 +115,30 @@ async function seedUsers(): Promise<void> {
       update: { name: person.name, role: person.role, pinHash: hash, pinSalt: salt },
     });
   }
+
+  // Eski surumlerden kalan ornek hesaplar giris ekranini doldurmasin.
+  // SILINMEZ, pasife alinir: gecmis adisyon ve puantaj kayitlari bu
+  // kullanicilara bagli, silinirse rapor gecmisi kopar.
+  const eskiOrnekHesaplar = [
+    'u-yonetim', 'u-kerem', 'u-kasa', 'u-garson', 'u-komi', 'u-mutfak',
+    'u-serkan', 'u-ahmet', 'u-ayse', 'u-mehmet',
+  ];
+  await prisma.user.updateMany({
+    where: { id: { in: eskiOrnekHesaplar } },
+    data: { active: false },
+  });
 }
+
+/** Baslangic cihazlarinin eslestirme kodu kac cihaz baglar */
+const BASLANGIC_KOD_HAKKI = 10;
 
 async function seedDevices(): Promise<void> {
   const devices = [
-    { id: 'd-cafe', name: 'Kafe Kasasi', type: 'CAFE_REGISTER' as const, pairingCode: 'KAFE01' },
-    { id: 'd-store', name: 'Magaza Kasasi', type: 'STORE_REGISTER' as const, pairingCode: 'MAGAZA01' },
-    { id: 'd-tablet', name: 'Garson Tableti', type: 'WAITER_TABLET' as const, pairingCode: 'TABLET01' },
-    { id: 'd-kitchen', name: 'Mutfak Telefonu', type: 'KITCHEN_PHONE' as const, pairingCode: 'MUTFAK01' },
-    { id: 'd-admin', name: 'Yonetim Paneli', type: 'ADMIN_PANEL' as const, pairingCode: 'YONETIM01' },
+    { id: 'd-cafe', name: 'Kafe Kasasi', type: 'CAFE_REGISTER' as const, pairingCode: 'KAFE01', outletId: OUTLET_CAFE },
+    { id: 'd-store', name: 'Magaza Kasasi', type: 'STORE_REGISTER' as const, pairingCode: 'MAGAZA01', outletId: OUTLET_STORE },
+    { id: 'd-tablet', name: 'Garson Tableti', type: 'WAITER_TABLET' as const, pairingCode: 'TABLET01', outletId: OUTLET_CAFE },
+    { id: 'd-kitchen', name: 'Mutfak Telefonu', type: 'KITCHEN_PHONE' as const, pairingCode: 'MUTFAK01', outletId: OUTLET_CAFE },
+    { id: 'd-admin', name: 'Yonetim Paneli', type: 'ADMIN_PANEL' as const, pairingCode: 'YONETIM01', outletId: OUTLET_CAFE },
   ];
 
   for (const device of devices) {
@@ -74,10 +148,18 @@ async function seedDevices(): Promise<void> {
       await prisma.device.update({ where: { id: device.id }, data: { name: device.name } });
       continue;
     }
+    // Kod tek kullanimlik degil: baslangicta 10 cihaz baglar, yonetim
+    // panelden bu sayiyi degistirebilir.
     await prisma.device.upsert({
       where: { id: device.id },
-      create: device,
-      update: { name: device.name, type: device.type, pairingCode: device.pairingCode },
+      create: { ...device, pairingUsesLeft: BASLANGIC_KOD_HAKKI },
+      update: {
+        name: device.name,
+        type: device.type,
+        pairingCode: device.pairingCode,
+        pairingUsesLeft: BASLANGIC_KOD_HAKKI,
+        outletId: device.outletId,
+      },
     });
   }
 }
@@ -92,7 +174,7 @@ async function seedTables(): Promise<void> {
   for (const area of areas) {
     await prisma.area.upsert({
       where: { id: area.id },
-      create: { id: area.id, name: area.name, sortOrder: area.sortOrder },
+      create: { id: area.id, name: area.name, sortOrder: area.sortOrder, outletId: OUTLET_CAFE },
       update: { name: area.name, sortOrder: area.sortOrder },
     });
 
@@ -103,6 +185,7 @@ async function seedTables(): Promise<void> {
         where: { id },
         create: {
           id,
+          outletId: OUTLET_CAFE,
           areaId: area.id,
           name,
           seats: 4,
@@ -251,18 +334,26 @@ async function seedIngredients(): Promise<void> {
     { id: 'i-pipet', name: 'Pipet', unit: 'PACK' as const, currentQty: 7, criticalQty: 4, unitCost: tl(35) },
   ];
 
-  for (const ingredient of ingredients) {
+  for (const item of ingredients) {
+    const { currentQty, criticalQty, ...definition } = item;
+
     await prisma.ingredient.upsert({
-      where: { id: ingredient.id },
-      create: ingredient,
-      // Stok miktarini EZME — gercek stok hareketlerle degisir.
+      where: { id: definition.id },
+      create: definition,
       update: {
-        name: ingredient.name,
-        kind: ingredient.kind ?? 'CONSUMABLE',
-        unit: ingredient.unit,
-        criticalQty: ingredient.criticalQty,
-        unitCost: ingredient.unitCost,
+        name: definition.name,
+        kind: definition.kind ?? 'CONSUMABLE',
+        unit: definition.unit,
+        unitCost: definition.unitCost,
       },
+    });
+
+    // Miktar tanimda degil, KAFE BIRIMINDE durur. Var olan stok EZILMEZ:
+    // gercek miktar stok hareketleriyle degisir.
+    await prisma.ingredientStock.upsert({
+      where: { outletId_ingredientId: { outletId: OUTLET_CAFE, ingredientId: definition.id } },
+      create: { outletId: OUTLET_CAFE, ingredientId: definition.id, currentQty, criticalQty },
+      update: { criticalQty },
     });
   }
 }
@@ -403,19 +494,76 @@ async function seedStore(): Promise<void> {
             size,
             color,
             barcode: String(barcodeCounter),
-            stock,
-            criticalStock: 2,
           },
           update: { size, color },
+        });
+
+        // Adet MAGAZA BIRIMINDE durur; var olan adet ezilmez.
+        await prisma.variantStock.upsert({
+          where: { outletId_variantId: { outletId: OUTLET_STORE, variantId: id } },
+          create: { outletId: OUTLET_STORE, variantId: id, stock, criticalStock: 2 },
+          update: { criticalStock: 2 },
         });
       }
     }
   }
 }
 
+let cachedTenantId: string | null = null;
+
+/** Baslangic kafesini olusturur (varsa gunceller) ve id'sini doner */
+async function ensureTenant(): Promise<string> {
+  const tenant = await runAsSystem(() =>
+    prisma.tenant.upsert({
+      where: { slug: TENANT_SLUG },
+      create: {
+        slug: TENANT_SLUG,
+        name: TENANT_NAME,
+        plan: 'PRO',
+        status: 'ACTIVE',
+        activatedAt: new Date(),
+      },
+      update: { name: TENANT_NAME },
+    }),
+  );
+  cachedTenantId = tenant.id;
+  return tenant.id;
+}
+
+async function tenantIdBySlug(): Promise<string> {
+  if (cachedTenantId) return cachedTenantId;
+  return ensureTenant();
+}
+
+/** DENOOR ekibinin platform paneline girecegi ilk hesap */
+async function seedPlatformUser(): Promise<void> {
+  const { hash, salt } = hashPin(PLATFORM_PASSWORD);
+  await runAsSystem(() =>
+    prisma.platformUser.upsert({
+      where: { email: PLATFORM_EMAIL },
+      create: {
+        email: PLATFORM_EMAIL,
+        name: 'Sistem Yoneticisi',
+        passwordHash: hash,
+        passwordSalt: salt,
+        role: 'OWNER',
+      },
+      update: { passwordHash: hash, passwordSalt: salt, role: 'OWNER' },
+    }),
+  );
+}
+
 async function main(): Promise<void> {
   console.log('DENOOR baslangic verisi yukleniyor...');
+  const tenantId = await ensureTenant();
+  await seedPlatformUser();
+  // Bundan sonraki her sorgu baslangic kafesiyle sinirli calisir.
+  return runAsTenant(tenantId, () => seedTenantData());
+}
+
+async function seedTenantData(): Promise<void> {
   await seedSettings();
+  await seedOutlets();
   await seedUsers();
   await seedDevices();
   await seedTables();
@@ -442,14 +590,19 @@ async function main(): Promise<void> {
     malzeme: ingredients,
     'magaza varyanti': variants,
   });
-  console.log('\nCihaz eslestirme kodlari:');
+  console.log(`\nCihaz eslestirme kodlari (her biri ${BASLANGIC_KOD_HAKKI} cihaz baglar):`);
   console.log('  Kafe Kasasi     KAFE01');
   console.log('  Magaza Kasasi   MAGAZA01');
   console.log('  Garson Tableti  TABLET01');
   console.log('  Mutfak Telefonu MUTFAK01');
   console.log('  Yonetim Paneli  YONETIM01');
-  console.log('\nPIN kodlari: Serkan 1111 (Admin), Kerem 2222 (Mudur),');
-  console.log('             Ahmet 3333, Mehmet 4444, Ayse 5555 (Personel)');
+  console.log('\nPIN kodlari:');
+  console.log('  Isletme Sahibi 1 / 2   1111 / 2222   (yalnizca Yonetim Paneli cihazinda)');
+  console.log('  Kafe                   3333          (kafe kasasi ve garson tableti)');
+  console.log('  Magaza                 4444');
+  console.log('  Mutfak 1 / 2           5555 / 6666');
+  console.log(`\nPlatform paneli: ${PLATFORM_EMAIL} / ${PLATFORM_PASSWORD}`);
+  console.log('  (uretimde SEED_PLATFORM_PASSWORD ile degistirin)');
 }
 
 main()

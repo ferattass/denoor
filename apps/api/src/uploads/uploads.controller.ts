@@ -11,7 +11,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { Permission } from '@denoor/shared';
-import { RequirePermission } from '../common/auth.decorators';
+import { RequireAnyPermission } from '../common/auth.decorators';
 
 /** Yuklenen dosyalarin durdugu klasor — sunucu bunu statik olarak yayinlar */
 export const UPLOAD_DIR = join(process.cwd(), 'uploads');
@@ -31,7 +31,8 @@ if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
 @Controller('uploads')
 export class UploadsController {
   @Post('image')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
+  // Kafe menusunu duzenleyen de magaza rafini duzenleyen de gorsel yukler.
+  @RequireAnyPermission(Permission.PRODUCT_MANAGE, Permission.STORE_PRODUCT_MANAGE)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({

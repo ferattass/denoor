@@ -1,0 +1,80 @@
+{
+  "name": "denoor-kasa",
+  "version": "1.1.0",
+  "private": true,
+  "description": "DENOOR kasa uygulamasi + yazarkasa/yazici koprusu",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:portable": "electron-builder --win portable --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.denoor.kasa",
+    "productName": "DENOOR",
+    "directories": {
+      "output": "cikti"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://denoor.2-29-12-50.sslip.io/guncelleme/"
+      }
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "kopru.js",
+      "okc-yukle.js",
+      "kurulum.html",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../packages/okc",
+        "to": "node_modules/@denoor/okc",
+        "filter": [
+          "package.json",
+          "dist/**/*"
+        ]
+      },
+      {
+        "from": "../packages/shared",
+        "to": "node_modules/@denoor/shared",
+        "filter": [
+          "package.json",
+          "dist/**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DENOOR",
+      "runAfterFinish": true,
+      "uninstallDisplayName": "DENOOR Kasa",
+      "artifactName": "DENOOR-Kurulum-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "DENOOR.exe"
+    }
+  }
+}

@@ -44,12 +44,18 @@ interface Props {
   label?: string;
 }
 
-export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: Props) {
+export function ImagePicker({ value, onChange, size = 96, label = 'Fotoğraf' }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  // Suruklerken kutuyu vurgulamak icin; birakma/cikma disinda bir anlami yok
+  const [dragOver, setDragOver] = useState(false);
 
   const pick = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      toast.show('Yalnızca fotoğraf dosyası seçilebilir', 'error');
+      return;
+    }
     setBusy(true);
     try {
       const blob = await shrink(file);
@@ -66,11 +72,11 @@ export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: 
       });
       if (!response.ok) {
         const error = (await response.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(error?.message ?? 'Fotograf yuklenemedi');
+        throw new Error(error?.message ?? 'Fotoğraf yüklenemedi');
       }
       const result = (await response.json()) as { url: string };
       onChange(result.url);
-      toast.show('Fotograf yuklendi', 'success');
+      toast.show('Fotoğraf yüklendi', 'success');
     } catch (error) {
       toast.show((error as Error).message, 'error');
     } finally {
@@ -86,12 +92,37 @@ export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: 
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
+          // Suruklenen dosyayi burada yakalariz; tiklayip odaklanildiktan sonra
+          // Ctrl+V ile yapistirma da ayni kutuya duser (telefondan ekran
+          // goruntusu alip yapistirmak, dosya secmekten cok daha hizli)
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragOver(false);
+            const file = event.dataTransfer.files?.[0];
+            if (file) void pick(file);
+          }}
+          onPaste={(event) => {
+            const item = Array.from(event.clipboardData.items).find((entry) =>
+              entry.type.startsWith('image/'),
+            );
+            const file = item?.getAsFile();
+            if (file) void pick(file);
+          }}
           style={{
             width: size,
             height: size,
             borderRadius: 'var(--r-card)',
-            border: '1px dashed var(--border-strong)',
-            background: value ? `center/cover no-repeat url(${value})` : 'var(--neutral)',
+            border: dragOver ? '2px dashed var(--orange)' : '1px dashed var(--border-strong)',
+            background: value
+              ? `center/cover no-repeat url(${value})`
+              : dragOver
+                ? 'var(--orange-tint)'
+                : 'var(--neutral)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -99,10 +130,15 @@ export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: 
             color: 'var(--text-faint)',
             overflow: 'hidden',
             flexShrink: 0,
+            position: 'relative',
           }}
-          title="Fotograf sec"
+          title="Fotograf sec, surukleyip birak veya yapistir (Ctrl+V)"
         >
-          {!value && (busy ? '…' : '＋')}
+          {busy ? (
+            <span className="imagepicker__spinner" />
+          ) : (
+            !value && '＋'
+          )}
         </button>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -112,7 +148,7 @@ export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: 
             onClick={() => inputRef.current?.click()}
             disabled={busy}
           >
-            {busy ? 'Yukleniyor...' : value ? 'Degistir' : 'Fotograf sec'}
+            {busy ? 'Yükleniyor...' : value ? 'Degistir' : 'Fotoğraf seç'}
           </button>
           {value && (
             <button type="button" className="btn btn--danger" onClick={() => onChange(null)}>
@@ -120,7 +156,8 @@ export function ImagePicker({ value, onChange, size = 96, label = 'Fotograf' }: 
             </button>
           )}
           <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            Telefondan cekebilirsiniz, otomatik kucultulur
+            Telefondan cekebilir, surukleyip birakabilir veya yapistirabilirsiniz (Ctrl+V) —
+            otomatik kucultulur
           </span>
         </div>
       </div>

@@ -1,0 +1,30 @@
+# DENOOR — tek giris kapisi
+#
+# Sisteme YALNIZCA bu adresten girilir. Caddy 80/443'u dinler, arkadaki
+# sunucuya (api:5180) tasir ve Let's Encrypt/ZeroSSL ile otomatik HTTPS kurar.
+# Sertifika yenilemesi de kendiliginden olur; elle is gerektirmez.
+#
+# Adres .env icindeki SITE_HOST'tan gelir (orn. denoor.2-29-12-50.sslip.io).
+
+{$SITE_HOST} {
+	encode zstd gzip
+
+	# Kasa programi guncellemesi (electron-updater): latest.yml, kurulum
+	# dosyasi ve blockmap sunucudaki infra/guncelleme klasorunden DOGRUDAN
+	# verilir. API'ye ugramaz; API yeniden baslarken de kasalar indirebilir.
+	handle_path /guncelleme/* {
+		# latest.yml onbellege alinirsa kasalar yeni surumu gec gorur.
+		header /latest.yml Cache-Control "no-cache"
+		root * /srv/guncelleme
+		file_server
+	}
+
+	# Arayuz + /api + WebSocket (socket.io) hepsi tek sunucudan servis edilir.
+	handle {
+		reverse_proxy api:5180 {
+			# Gercek ziyaretci IP'si loglara ve hiz sinirlarina dogru yansisin.
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

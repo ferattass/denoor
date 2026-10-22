@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CurrentUser, RequirePermission, type AuthContext } from '../common/auth.decorators';
 import { zodBody } from '../common/zod-validation.pipe';
 import { PaymentsService } from '../payments/payments.service';
+import { StoreImportService } from './store-import.service';
 import { StoreService } from './store.service';
 
 const lineSchema = z
@@ -22,6 +23,8 @@ const lineSchema = z
 
 const saleSchema = z.object({
   lines: z.array(lineSchema).min(1, 'Sepet bos'),
+  /** Cari hesap: iskontosu uygulanir, "Cari" ile odenebilir */
+  accountId: z.string().min(1).nullish(),
   discount: z
     .object({ type: z.enum(['PERCENT', 'AMOUNT']), value: z.number().min(0) })
     .nullable()
@@ -41,10 +44,13 @@ const paySchema = z.object({
     .min(1),
 });
 
+// Iade edilecek satis ZORUNLU: musterinin odedigi tutar ancak o satistan
+// okunur. Satissiz iade, bugunku etiket fiyatindan para geri vermek demektir.
 const returnSchema = z.object({
-  originalSaleId: z.string().optional(),
+  originalSaleId: z.string().min(1, 'Iade edilecek satis secilmeli'),
   type: z.enum(['RETURN', 'EXCHANGE']).default('RETURN'),
   reason: z.string().min(2, 'Iade sebebi yazilmali').max(200),
+  method: z.nativeEnum(PaymentMethod).optional(),
   lines: z
     .array(
       z.object({
@@ -56,38 +62,99 @@ const returnSchema = z.object({
     .min(1),
 });
 
+/** Musterisiz eski satisi bir musteriye baglamak icin */
+const saleCustomerSchema = z.object({
+  accountId: z.string().min(1, 'Musteri secilmeli'),
+});
+
 const productSchema = z.object({
   name: z.string().min(2, 'Urun adi en az 2 karakter'),
   categoryId: z.string().optional(),
   /** Kurus */
   price: z.number().int().positive(),
   vatRate: z.number().int().optional(),
-  imageUrl: z.string().max(300).optional(),
+  imageUrl: z.string().max(300).nullish(),
+});
+
+/** Yeni urun ilk bedeni/rengiyle acilir; barkod bossa sistem uretir */
+const productCreateSchema = productSchema.extend({
+  size: z.string().max(64).optional(),
+  color: z.string().max(64).optional(),
+  barcode: z.string().max(64).optional(),
+  stock: z.number().int().min(0).optional(),
+  criticalStock: z.number().int().min(0).optional(),
+  /** Alis fiyati, kurus */
+  cost: z.number().int().min(0).optional(),
 });
 
 const productUpdateSchema = productSchema.partial().extend({
   active: z.boolean().optional(),
   categoryId: z.string().nullable().optional(),
   imageUrl: z.string().max(300).nullable().optional(),
+  /** Alis fiyati, kurus — urunun butun bedenlerine yazilir */
+  cost: z.number().int().min(0).nullable().optional(),
 });
 
 const variantSchema = z.object({
   productId: z.string().min(1),
   size: z.string().min(1, 'Beden yazilmali'),
   color: z.string().min(1, 'Renk yazilmali'),
-  barcode: z.string().max(32).optional(),
+  barcode: z.string().max(64).optional(),
   price: z.number().int().positive().optional(),
   stock: z.number().int().min(0).optional(),
   criticalStock: z.number().int().min(0).optional(),
+  cost: z.number().int().min(0).optional(),
 });
 
 const variantUpdateSchema = z.object({
   size: z.string().min(1).optional(),
   color: z.string().min(1).optional(),
-  barcode: z.string().max(32).optional(),
+  barcode: z.string().max(64).optional(),
   price: z.number().int().positive().nullable().optional(),
+  cost: z.number().int().min(0).nullable().optional(),
   criticalStock: z.number().int().min(0).optional(),
   active: z.boolean().optional(),
+});
+
+/**
+ * Excel aktarim satiri.
+ *
+ * Tutarlar KURUS olarak gelir; ceviriyi arayuz yapar, cunku Excel'de ondalik
+ * ayraci noktadan da virgulden de olabiliyor ve bu ayrim orada cozulur.
+ */
+const importRowSchema = z.object({
+  stockCode: z.string().max(64).nullish(),
+  name: z.string().min(1).max(200),
+  barcode: z.string().max(64).nullish(),
+  price: z.number().int().positive(),
+  vatRate: z.number().int().min(0).max(100).nullish(),
+  cost: z.number().int().min(0).nullish(),
+  quantity: z.number().int().min(0).max(999_999).nullish(),
+  size: z.string().max(64).nullish(),
+  color: z.string().max(64).nullish(),
+  category: z.string().max(120).nullish(),
+});
+
+const importSchema = z.object({
+  // Tek istekte sinir: cok uzun islem veritabanini kilitli tutar. Arayuz
+  // dosyayi parcalara bolup sirayla gonderir ve ilerlemeyi gosterir.
+  rows: z.array(importRowSchema).min(1).max(500, 'Tek seferde en fazla 500 satir'),
+  outletId: z.string().optional(),
+});
+
+/** Yalnizca stok kodu + barkod: satir kucuk, butun liste tek istekte gider */
+const barkodGuncelleSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        stockCode: z.string().min(1).max(64),
+        barcode: z.string().min(1).max(200),
+        name: z.string().max(300).nullish(),
+      }),
+    )
+    .min(1)
+    .max(5000, 'Tek seferde en fazla 5000 satir'),
+  dry: z.boolean().default(false),
 });
 
 const adjustSchema = z.object({
@@ -102,28 +169,81 @@ export class StoreController {
   constructor(
     private readonly store: StoreService,
     private readonly payments: PaymentsService,
+    private readonly importer: StoreImportService,
   ) {}
 
-  /** Barkod okutuldugunda */
+  /** Barkod okutuldugunda — adet kasanin bulundugu birimden okunur */
   @Get('barcode/:barcode')
-  barcode(@Param('barcode') barcode: string) {
-    return this.store.findByBarcode(barcode);
+  barcode(@CurrentUser() auth: AuthContext, @Param('barcode') barcode: string) {
+    return this.store.findByBarcode(auth.outletId, barcode);
   }
 
+  /** Stok matrisi. Yonetim ekrani `?outletId=` ile baska birime bakabilir. */
   @Get('stock')
-  stock() {
-    return this.store.stockMatrix();
+  stock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
+    return this.store.stockMatrix(outletId ?? auth.outletId);
   }
 
   @Get('stock/low')
-  lowStock() {
-    return this.store.lowStock();
+  lowStock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
+    return this.store.lowStock(outletId ?? auth.outletId);
   }
 
+  /** Son satislar. Tezgah kendi birimini gorur; yonetim `?outletId=` ile secer. */
   @Get('sales')
   @RequirePermission(Permission.REPORT_DAILY)
-  sales(@Query('limit') limit?: string) {
-    return this.store.listSales(limit ? Number(limit) : 50);
+  sales(
+    @CurrentUser() auth: AuthContext,
+    @Query('limit') limit?: string,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.store.listSales(limit ? Number(limit) : 50, outletId ?? auth.outletId);
+  }
+
+  /**
+   * Eski satis arama: fis no, urun adi, barkod ya da musteri.
+   *
+   * ':id' yolundan ONCE durmali; yoksa Nest "search" kelimesini satis
+   * numarasi sanip 404 doner.
+   */
+  @Get('sales/search')
+  @RequirePermission(Permission.STORE_RETURN)
+  searchSales(
+    @CurrentUser() auth: AuthContext,
+    @Query('q') q?: string,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.store.searchSales({ q, outletId: outletId ?? auth.outletId });
+  }
+
+  /**
+   * Magaza musterileri. Varsayilan: yalnizca alisverisi olanlar (iade
+   * ekrani). `?tumu=1` musteri defteri icin yeni acilmislari da katar.
+   */
+  @Get('customers')
+  @RequirePermission(Permission.STORE_RETURN)
+  customers(
+    @CurrentUser() auth: AuthContext,
+    @Query('search') search?: string,
+    @Query('outletId') outletId?: string,
+    @Query('tumu') tumu?: string,
+  ) {
+    return this.store.listCustomers({
+      search,
+      outletId: outletId ?? auth.outletId,
+      tumu: tumu === '1',
+    });
+  }
+
+  /** Musterinin butun satislari ve iadeleri — tarih siniri yok */
+  @Get('customers/:id')
+  @RequirePermission(Permission.STORE_RETURN)
+  customerHistory(
+    @CurrentUser() auth: AuthContext,
+    @Param('id') id: string,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.store.customerHistory(id, outletId ?? auth.outletId);
   }
 
   @Get('sales/:id')
@@ -141,11 +261,13 @@ export class StoreController {
   /** Odemeyi alir, mali fisi keser ve stogu duser */
   @Post('sales/:id/pay')
   @RequirePermission(Permission.PAYMENT_TAKE, Permission.STORE_SELL)
-  pay(
+  async pay(
     @CurrentUser() auth: AuthContext,
     @Param('id') id: string,
     @Body(zodBody(paySchema)) body: z.infer<typeof paySchema>,
   ) {
+    // Stok teyidi PARA ALINMADAN once: sonra bakilirsa fis kesilmis olur.
+    await this.store.assertStockAvailable(auth, id);
     return this.payments.paySale(auth, id, body, (shiftId) =>
       this.store.completeSale(auth, id, shiftId),
     );
@@ -153,19 +275,23 @@ export class StoreController {
 
   /** Yonetim ekrani: pasifler dahil butun urunler ve varyantlari */
   @Get('products')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
   products() {
     return this.store.listProductsForAdmin();
   }
 
   @Post('products')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
-  createProduct(@Body(zodBody(productSchema)) body: z.infer<typeof productSchema>) {
-    return this.store.createProduct(body);
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
+  createProduct(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(productCreateSchema)) body: z.infer<typeof productCreateSchema>,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.store.createProduct(outletId ?? auth.outletId, body);
   }
 
   @Patch('products/:id')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
   updateProduct(
     @Param('id') id: string,
     @Body(zodBody(productUpdateSchema)) body: z.infer<typeof productUpdateSchema>,
@@ -174,13 +300,17 @@ export class StoreController {
   }
 
   @Post('variants')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
-  createVariant(@Body(zodBody(variantSchema)) body: z.infer<typeof variantSchema>) {
-    return this.store.createVariant(body);
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
+  createVariant(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(variantSchema)) body: z.infer<typeof variantSchema>,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.store.createVariant(outletId ?? auth.outletId, body);
   }
 
   @Patch('variants/:id')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
   updateVariant(
     @Param('id') id: string,
     @Body(zodBody(variantUpdateSchema)) body: z.infer<typeof variantUpdateSchema>,
@@ -190,9 +320,20 @@ export class StoreController {
 
   /** Etiket basmak icin yeni barkod onerisi */
   @Get('next-barcode')
-  @RequirePermission(Permission.PRODUCT_MANAGE)
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
   nextBarcode() {
     return this.store.nextBarcode().then((barcode) => ({ barcode }));
+  }
+
+  /** Fisiyle gelen musterinin numarasi iade aninda satisa yazilabilsin */
+  @Patch('sales/:id/customer')
+  @RequirePermission(Permission.STORE_RETURN)
+  attachCustomer(
+    @CurrentUser() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(zodBody(saleCustomerSchema)) body: z.infer<typeof saleCustomerSchema>,
+  ) {
+    return this.store.attachCustomer(auth, id, body.accountId);
   }
 
   @Post('returns')
@@ -202,6 +343,34 @@ export class StoreController {
     @Body(zodBody(returnSchema)) body: z.infer<typeof returnSchema>,
   ) {
     return this.store.createReturn(auth, body);
+  }
+
+  /**
+   * Excel'den toplu urun aktarimi.
+   *
+   * Ayni dosya ikinci kez yuklenirse yeni urun acilmaz, mevcutlar guncellenir
+   * ve stok dosyadaki adede AYARLANIR (eklenmez) — saha dosyayi duzeltip
+   * tekrar yukluyor, her yuklemede stogun katlanmasi kabul edilemez.
+   */
+  @Post('products/import')
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
+  importProducts(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(importSchema)) body: z.infer<typeof importSchema>,
+  ) {
+    return this.importer.importRows(auth, body.rows, {
+      ...(body.outletId ? { outletId: body.outletId } : {}),
+    });
+  }
+
+  /** Excel'den yalnizca barkod: urunler stok koduyla eslestirilir (dry = onizleme) */
+  @Post('products/barcodes')
+  @RequirePermission(Permission.STORE_PRODUCT_MANAGE)
+  updateBarcodes(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(barkodGuncelleSchema)) body: z.infer<typeof barkodGuncelleSchema>,
+  ) {
+    return this.importer.barkodlariGuncelle(auth, body.rows, { dry: body.dry });
   }
 
   @Post('stock/adjust')

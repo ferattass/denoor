@@ -113,6 +113,11 @@ export interface OkcReceipt {
     authCode?: string;
     installments?: number;
   };
+  /**
+   * Cihaza ozel kimlikler (ornek: Pavo satis ve kalem Id'leri). Kismi iade
+   * bunlarsiz yapilamaz; belgeyle birlikte saklanir ve iadede geri verilir.
+   */
+  vendor?: Record<string, unknown>;
 }
 
 export interface OkcRefundRequest {
@@ -120,6 +125,15 @@ export interface OkcRefundRequest {
   /** Iade edilecek orijinal fis numarasi */
   originalReceiptNo: string;
   originalZNo?: number;
+  /**
+   * Orijinal fisin toplami. Yalnizca tam iptal destekleyen cihazlar (Pavo)
+   * kismi iadeyi bununla ayirt eder.
+   */
+  originalTotal?: Kurus;
+  /** Orijinal fisin `vendor` bilgisi (OkcReceipt.vendor) */
+  originalVendor?: Record<string, unknown>;
+  /** Ayni fise daha once yapilmis iadelerin `vendor` bilgileri — kalan tutar icin */
+  priorRefundVendors?: Array<Record<string, unknown>>;
   lines: OkcLine[];
   payments: OkcPaymentPart[];
   reason?: string;

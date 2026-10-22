@@ -62,4 +62,27 @@ export class RealtimeService {
   okcStatus(payload: unknown): void {
     this.gateway.emit(['cafe', 'store', 'admin'], RealtimeEvent.OKC_STATUS, payload);
   }
+
+  /**
+   * Yazarkasa durumu, isletmesi disaridan bilinen yayin olarak gider.
+   *
+   * Kopru olaylari bir HTTP istegi icinde dogmaz (kafedeki kasa programi
+   * baglanip ayrilinca tetiklenir), dolayisiyla calisma baglaminda isletme
+   * bulunmaz; tenantId olayin kendisinden okunur.
+   */
+  okcStatusFor(tenantId: string, payload: unknown): void {
+    this.gateway.emitTo(tenantId, ['cafe', 'store', 'admin'], RealtimeEvent.OKC_STATUS, payload);
+  }
+
+  /**
+   * Kutuya dogrudan bagli yazarkasanin durumu (mini PC kurulumu).
+   *
+   * Bu kurulumda cihaz fizikseldir ve kutuda tek isletme calisir; durum
+   * 30 saniyede bir zamanlayicidan gelir, yani ortada bir istek baglami
+   * yoktur. Tasinan bilgi cihazin kendi durumudur — isletmeye ozel veri
+   * icermez.
+   */
+  localOkcStatus(payload: unknown): void {
+    this.gateway.broadcast(RealtimeEvent.OKC_STATUS, payload);
+  }
 }

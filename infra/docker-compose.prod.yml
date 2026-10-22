@@ -54,6 +54,18 @@ services:
       OKC_TIMEOUT_MS: ${OKC_TIMEOUT_MS:-15000}
       OKC_PAYMENT_TIMEOUT_MS: ${OKC_PAYMENT_TIMEOUT_MS:-120000}
 
+      # --- Pavo Android POS (UniCloud). Kafe/cihaz bilgisi panelden girilir.
+      PAVO_ENABLED: ${PAVO_ENABLED:-false}
+      PAVO_BASE_URL: ${PAVO_BASE_URL:-}
+      PAVO_APP_TOKEN: ${PAVO_APP_TOKEN:-}
+      PAVO_API_KEY: ${PAVO_API_KEY:-}
+      PAVO_REFERER_APP: ${PAVO_REFERER_APP:-}
+      PAVO_REFERER_APP_VERSION: ${PAVO_REFERER_APP_VERSION:-}
+      PAVO_SOURCE_FINGERPRINT: ${PAVO_SOURCE_FINGERPRINT:-}
+      PAVO_TERMINAL_AUTH: ${PAVO_TERMINAL_AUTH:-}
+      PAVO_PAYMENT_TIMEOUT_MS: ${PAVO_PAYMENT_TIMEOUT_MS:-}
+      PAVO_SECRET_KEY: ${PAVO_SECRET_KEY:-}
+
       # --- gece yedegi (pg_dump imajin icinde)
       BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
       BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
@@ -66,14 +78,71 @@ services:
       BACKUP_S3_KEY: ${BACKUP_S3_KEY:-}
       BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
     ports:
-      - '${API_PORT:-5180}:5180'
+      # API_BIND: mini PC'de 0.0.0.0 (kasalar LAN'dan http://<ip>:5180 baglanir).
+      # VPS'te 127.0.0.1 verilir: port disari KAPANIR, tek giris Caddy linkidir.
+      - '${API_BIND:-0.0.0.0}:${API_PORT:-5180}:5180'
     volumes:
       # Yedekler ve urun fotograflari konteyner silinse de kalmali.
       - ./backups:/app/infra/backups
-      - uploads:/app/apps/api/uploads
+      - uploads:/app/uploads
+
+  # --- tek giris kapisi (istege bagli) -----------------------------------
+  # Sisteme SADECE bir linkten girilsin isteniyorsa (VPS kurulumu):
+  #   1) .env icine SITE_HOST=alanadin.com ve API_BIND=127.0.0.1 yaz
+  #   2) su komutla baslat:
+  #      docker compose --env-file .env -f infra/docker-compose.prod.yml --profile link up -d
+  # Caddy 80/443'u dinler, sunucuya tasir ve HTTPS sertifikasini otomatik
+  # alir/yeniler. Alan adin yoksa ucretsiz sslip.io kullanabilirsin:
+  #   SITE_HOST=denoor.<IP-tireli>.sslip.io   (orn. denoor.2-29-12-50.sslip.io)
+  caddy:
+    image: caddy:2-alpine
+    container_name: denoor-caddy
+    restart: always
+    profiles: ['link']
+    depends_on:
+      - api
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      SITE_HOST: ${SITE_HOST:?SITE_HOST verilmeli (orn. denoor.2-29-12-50.sslip.io)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Kasa programi guncelleme dosyalari (latest.yml + kurulum exe'si)
+      - ./guncelleme:/srv/guncelleme:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # --- uzaktan erisim (istege bagli) -------------------------------------
+  # Sahibi evden panele baksin diye Cloudflare Tunnel. Modemde port ACILMAZ;
+  # baglantiyi mini PC disariya dogru kurar, bu yuzden sabit IP de gerekmez.
+  # Yalnizca `--profile uzak` ile baslatilir; tunel istenmezse hic calismaz.
+  #
+  #   docker compose --env-file .env -f infra/docker-compose.prod.yml --profile uzak up -d
+  #
+  # Ayrintili kurulum: infra/UZAKTAN-ERISIM.md
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: denoor-tunnel
+    restart: always
+    profiles: ['uzak']
+    depends_on:
+      - api
+    # NOT: burada `${TUNNEL_TOKEN:?...}` KULLANILMAZ. Compose degiskenleri
+    # profil kapali olsa bile cozer; zorunlu yapmak tuneli istemeyen
+    # kurulumda `up -d` komutunu da kirardi. Token bos ise bu servis zaten
+    # `--profile uzak` verilmedikce hic baslamaz.
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    # Tunel yalnizca sunucuya erisir; veritabanina dogrudan yolu yoktur.
 
 volumes:
   pgdata:
     name: denoor-pgdata
   uploads:
     name: denoor-uploads
+  # Caddy'nin aldigi HTTPS sertifikalari — konteyner silinse de kalmali,
+  # yoksa her kalkista yeniden sertifika istenir (Let's Encrypt limitine takar).
+  caddy_data:
+    name: denoor-caddy-data
+  caddy_config:
+    name: denoor-caddy-config

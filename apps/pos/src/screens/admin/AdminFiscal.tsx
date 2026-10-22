@@ -18,7 +18,7 @@ const STATE_LABEL: Record<string, string> = {
   IN_PROGRESS: 'Cihazda',
   COMPLETED: 'Kesildi',
   FAILED: 'Basarisiz',
-  OFFLINE: 'Fisi bekliyor',
+  OFFLINE: 'Fişi bekliyor',
 };
 
 const STATE_BADGE: Record<string, string> = {
@@ -30,6 +30,33 @@ const STATE_BADGE: Record<string, string> = {
 };
 
 const FILTERS = ['hepsi', 'COMPLETED', 'OFFLINE', 'FAILED'] as const;
+
+const METHOD_LABEL: Record<string, string> = {
+  CASH: 'Nakit',
+  CARD: 'Kart',
+  MEAL_CARD: 'Yemek Kartı',
+  TRANSFER: 'Havale',
+  TREAT: 'İkram',
+  ACCOUNT: 'Cari',
+};
+
+/**
+ * Belgenin parasi nasil alindi.
+ *
+ * Bolunmus odemede her yontem bir kez yazilir ("Nakit + Kart"); iade
+ * belgesinde paranin geri verildigi yontem gosterilir.
+ */
+function odemeYontemi(row: FiscalDocumentRow): { text: string; detail: string } {
+  const parts = row.payments.length > 0 ? row.payments : row.refunds;
+  if (parts.length === 0) return { text: '—', detail: '' };
+  const methods = [...new Set(parts.map((part) => part.method))];
+  return {
+    text: methods.map((method) => METHOD_LABEL[method] ?? method).join(' + '),
+    detail: parts
+      .map((part) => `${METHOD_LABEL[part.method] ?? part.method}: ${formatTRY(Math.abs(part.amount))}`)
+      .join(', '),
+  };
+}
 
 export function AdminFiscal() {
   const { can } = useAuth();
@@ -62,13 +89,13 @@ export function AdminFiscal() {
       void client.invalidateQueries({ queryKey: ['reports'] });
       toast.show(
         result.checked === 0
-          ? 'Askida belge yok'
+          ? 'Askıda belge yok'
           : `${result.checked} belge soruldu, ${result.recovered} tanesi cozuldu`,
         result.recovered > 0 || result.checked === 0 ? 'success' : 'warn',
       );
     },
     onError: (error) =>
-      toast.show(error instanceof ApiError ? error.message : 'Cihaza sorulamadi', 'error'),
+      toast.show(error instanceof ApiError ? error.message : 'Cihaza sorulamadı', 'error'),
   });
 
   const rows = (documents.data ?? []).filter((row) => state === 'hepsi' || row.state === state);
@@ -79,11 +106,9 @@ export function AdminFiscal() {
       <div className="page-head">
         <h1>Mali Belgeler</h1>
         <span className={`badge ${okc.data?.online ? 'badge--navy' : 'badge--danger'}`}>
-          Yazarkasa: {okc.data?.online ? (okc.data.paperOk ? 'hazir' : 'kagit bitti') : 'cevrimdisi'}
+          Yazarkasa: {okc.data?.online ? (okc.data.paperOk ? 'hazır' : 'kâğıt bitti') : 'çevrimdışı'}
         </span>
-        {okc.data && !okc.data.fiscal && (
-          <span className="badge badge--warn">Sahte cihaz — fisler mali degil</span>
-        )}
+
         {can(Permission.REPORT_Z) && (
           <button
             type="button"
@@ -92,7 +117,7 @@ export function AdminFiscal() {
             disabled={resolve.isPending}
             onClick={() => resolve.mutate()}
           >
-            Askidakileri coz
+            Askıdakileri çöz
           </button>
         )}
       </div>
@@ -137,7 +162,7 @@ export function AdminFiscal() {
 
       <div className="stat-grid">
         <div className="stat">
-          <div className="stat__label">Belge sayisi</div>
+          <div className="stat__label">Belge sayısı</div>
           <div className="stat__value">{(documents.data ?? []).length}</div>
           <div className="stat__hint">{notPrinted.length} tanesi kesilmemis</div>
         </div>
@@ -150,7 +175,7 @@ export function AdminFiscal() {
                 .reduce((sum, row) => sum + row.total, 0),
             )}
           </div>
-          <div className="stat__hint">Yalnizca kesilmis fisler</div>
+          <div className="stat__hint">Yalnızca kesilmiş fişler</div>
         </div>
         <div className="stat">
           <div className="stat__label">Son Z no</div>
@@ -176,39 +201,46 @@ export function AdminFiscal() {
         <thead>
           <tr>
             <th>Zaman</th>
-            <th>Fis No</th>
+            <th>Fiş No</th>
             <th>Z</th>
             <th>Kaynak</th>
             <th>Durum</th>
             <th>Kesen</th>
+            <th>Ödeme</th>
             <th className="num">Tutar</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td>{new Date(row.createdAt).toLocaleString('tr-TR')}</td>
-              <td className="mono">{row.receiptNo ?? '—'}</td>
-              <td className="num">{row.zNo ?? '—'}</td>
-              <td>{row.order?.code ?? row.storeSale?.code ?? '—'}</td>
-              <td>
-                <span className={`badge ${STATE_BADGE[row.state] ?? 'badge--new'}`}>
-                  {STATE_LABEL[row.state] ?? row.state}
-                </span>
-                {row.error && (
-                  <div style={{ fontSize: 11, color: 'var(--red)' }} title={row.error}>
-                    {row.error.slice(0, 60)}
-                  </div>
-                )}
-              </td>
-              <td>{row.createdBy.name}</td>
-              <td className="num">{formatTRY(row.total)}</td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const odeme = odemeYontemi(row);
+            return (
+              <tr key={row.id}>
+                <td>{new Date(row.createdAt).toLocaleString('tr-TR')}</td>
+                <td className="mono">{row.receiptNo ?? '—'}</td>
+                <td className="num">{row.zNo ?? '—'}</td>
+                <td>{row.order?.code ?? row.storeSale?.code ?? '—'}</td>
+                <td>
+                  <span className={`badge ${STATE_BADGE[row.state] ?? 'badge--new'}`}>
+                    {STATE_LABEL[row.state] ?? row.state}
+                  </span>
+                  {row.error && (
+                    <div style={{ fontSize: 11, color: 'var(--red)' }} title={row.error}>
+                      {row.error.slice(0, 60)}
+                    </div>
+                  )}
+                </td>
+                <td>{row.createdBy.name}</td>
+                <td style={{ whiteSpace: 'nowrap' }} title={odeme.detail}>
+                  {odeme.text}
+                </td>
+                <td className="num">{formatTRY(row.total)}</td>
+              </tr>
+            );
+          })}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={7} style={{ color: 'var(--text-muted)' }}>
-                Bu aralikta belge yok
+              <td colSpan={8} style={{ color: 'var(--text-muted)' }}>
+                Bu aralıkta belge yok
               </td>
             </tr>
           )}

@@ -22,9 +22,9 @@
     "db:studio": "npm run prisma:studio --workspace @denoor/api",
     "db:reset": "npm run prisma:reset --workspace @denoor/api",
     "backup:restore": "npm run restore --workspace @denoor/api --",
-    "prod:up": "docker compose --env-file .env -f infra/docker-compose.prod.yml up -d --build",
-    "prod:down": "docker compose --env-file .env -f infra/docker-compose.prod.yml down",
-    "prod:logs": "docker compose --env-file .env -f infra/docker-compose.prod.yml logs -f api",
+    "prod:up": "docker-compose --env-file .env -f infra/docker-compose.prod.yml up -d --build",
+    "prod:down": "docker-compose --env-file .env -f infra/docker-compose.prod.yml down",
+    "prod:logs": "docker-compose --env-file .env -f infra/docker-compose.prod.yml logs -f api",
     "test": "npm run test --workspace @denoor/shared && npm run test --workspace @denoor/okc && npm run test --workspace @denoor/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "demo": "npm --prefix demo run dev"
@@ -32,5 +32,8 @@
   "devDependencies": {
     "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "ssh2": "^1.17.0"
   }
 }

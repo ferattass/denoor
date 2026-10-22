@@ -62,7 +62,7 @@ export function ReasonPrompt({
       actions={
         <>
           <button type="button" className="btn" onClick={onClose}>
-            Vazgec
+            Vazgeç
           </button>
           <button
             type="button"

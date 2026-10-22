@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { Kurus } from '@denoor/shared';
-import { PrismaService } from '../prisma/prisma.service';
+import { Inject, Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { Kurus } from "@denoor/shared";
+import { addDays, startOfDay } from "../common/dates";
+import { PrismaService } from "../prisma/prisma.service";
+import { requireTenantId } from "../prisma/tenant-context";
+import type { Env } from "../config/env";
+import { ENV } from "../config/env.module";
 
 export interface DateRange {
   from: Date;
@@ -17,40 +21,60 @@ export interface DateRange {
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  /**
+   * Raporlarin gun ve saat sinirlarinda kullanilan saat dilimi.
+   * Sunucu ayarindan gelir; kafeler ayni ulkededir, isletme basina
+   * ayrilmasi gerekirse Tenant.timezone alani hazir duruyor.
+   */
+  private get timezone(): string {
+    return this.env.TZ;
+  }
 
   /** Gunluk ozet — yonetim panelinin ust seridi */
-  async daily(date: Date) {
+  async daily(date: Date, outletId?: string) {
     const from = new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const to = new Date(from.getTime() + 24 * 60 * 60 * 1000);
+    // Birim verilmezse butun isletme toplanir (sahibin bakisi); verilirse
+    // yalnizca o birim (kasanin bakisi).
+    const birim = outletId ? { outletId } : {};
 
-    const [cafe, store, payments, expenses, openOrders, treats] = await Promise.all([
-      this.prisma.order.aggregate({
-        where: { status: 'PAID', closedAt: { gte: from, lt: to } },
-        _sum: { total: true, netTotal: true, vatTotal: true },
-        _count: { _all: true },
-      }),
-      this.prisma.storeSale.aggregate({
-        where: { status: 'PAID', closedAt: { gte: from, lt: to } },
-        _sum: { total: true, netTotal: true, vatTotal: true },
-        _count: { _all: true },
-      }),
-      this.prisma.payment.groupBy({
-        by: ['method'],
-        where: { createdAt: { gte: from, lt: to } },
-        _sum: { amount: true },
-        _count: { _all: true },
-      }),
-      this.prisma.expense.aggregate({
-        where: { paidAt: { gte: from, lt: to } },
-        _sum: { amount: true },
-      }),
-      this.prisma.order.count({ where: { status: 'OPEN' } }),
-      this.prisma.order.aggregate({
-        where: { status: 'PAID', closedAt: { gte: from, lt: to } },
-        _sum: { treatTotal: true, orderDiscountTotal: true, lineDiscountTotal: true },
-      }),
-    ]);
+    const [cafe, store, payments, expenses, openOrders, treats] =
+      await Promise.all([
+        this.prisma.order.aggregate({
+          where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
+          _sum: { total: true, netTotal: true, vatTotal: true },
+          _count: { _all: true },
+        }),
+        this.prisma.storeSale.aggregate({
+          where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
+          _sum: { total: true, netTotal: true, vatTotal: true },
+          _count: { _all: true },
+        }),
+        this.prisma.payment.groupBy({
+          by: ["method"],
+          where: { createdAt: { gte: from, lt: to }, ...birim },
+          _sum: { amount: true },
+          _count: { _all: true },
+        }),
+        this.prisma.expense.aggregate({
+          where: { paidAt: { gte: from, lt: to }, ...birim },
+          _sum: { amount: true },
+        }),
+        this.prisma.order.count({ where: { status: "OPEN", ...birim } }),
+        this.prisma.order.aggregate({
+          where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
+          _sum: {
+            treatTotal: true,
+            orderDiscountTotal: true,
+            lineDiscountTotal: true,
+          },
+        }),
+      ]);
 
     const cafeTotal = cafe._sum.total ?? 0;
     const storeTotal = store._sum.total ?? 0;
@@ -77,31 +101,247 @@ export class ReportsService {
       })),
       expenses: expenseTotal,
       discounts:
-        (treats._sum.orderDiscountTotal ?? 0) + (treats._sum.lineDiscountTotal ?? 0),
+        (treats._sum.orderDiscountTotal ?? 0) +
+        (treats._sum.lineDiscountTotal ?? 0),
       treats: treats._sum.treatTotal ?? 0,
       /** Kaba kar: ciro - gider. Malzeme maliyeti ayri raporda. */
       grossProfit: cafeTotal + storeTotal - expenseTotal,
     };
   }
 
+  /**
+   * Yonetim panelinin ana ekrani — TEK istekte.
+   *
+   * Eski panel "bugun 12.400 TL" diyordu ve bu rakam tek basina bir sey
+   * anlatmiyordu: iyi mi kotu mu belli degildi. Burada her olcu KIYASLA
+   * birlikte gelir (dun, gecen hafta ayni gun, 7 gun ortalamasi) ve "neye
+   * bakmam gerekiyor" sorusunun cevabi ayri bir bolumde toplanir.
+   */
+  async dashboard(date: Date, outletId?: string) {
+    // outletId verilmezse butun birimler toplanir (isletme sahibinin bakisi);
+    // verilirse yalnizca o birim (kasanin bakisi).
+    const birim = outletId ? { outletId } : {};
+    const today = startOfDay(date);
+    const tomorrow = addDays(today, 1);
+    const yesterday = addDays(today, -1);
+    const lastWeekSameDay = addDays(today, -7);
+    const weekStart = addDays(today, -7);
+
+    const [
+      bugun,
+      dun,
+      gecenHafta,
+      sonYediGun,
+      saatlik,
+      odemeler,
+      enCokSatan,
+      acikAdisyon,
+      kritikStok,
+      bekleyenFis,
+      vardiya,
+      mesai,
+    ] = await Promise.all([
+      this.dayTotals(today, tomorrow, outletId),
+      this.dayTotals(yesterday, today, outletId),
+      this.dayTotals(lastWeekSameDay, addDays(lastWeekSameDay, 1), outletId),
+      this.dayTotals(weekStart, today, outletId),
+      this.hourlyDistribution({ from: today, to: tomorrow }, outletId),
+      this.prisma.payment.groupBy({
+        by: ["method"],
+        where: { createdAt: { gte: today, lt: tomorrow }, ...birim },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      this.topProducts({ from: today, to: tomorrow }, 8, outletId),
+      this.prisma.order.count({ where: { status: "OPEN", ...birim } }),
+      this.criticalStockCount(outletId),
+      this.prisma.fiscalDocument.count({
+        where: {
+          state: { in: ["PENDING", "IN_PROGRESS", "OFFLINE", "FAILED"] },
+          ...birim,
+        },
+      }),
+      this.prisma.shift.findMany({
+        where: { status: "OPEN", ...birim },
+        select: {
+          id: true,
+          channel: true,
+          openingFloat: true,
+          openedAt: true,
+          outletId: true,
+        },
+      }),
+      this.laborToday(today, tomorrow, outletId),
+    ]);
+
+    const gider = await this.prisma.expense.aggregate({
+      where: { paidAt: { gte: today, lt: tomorrow }, ...birim },
+      _sum: { amount: true },
+    });
+    const giderToplam = gider._sum.amount ?? 0;
+
+    const ortalamaGunluk = Math.round(sonYediGun.revenue / 7);
+
+    return {
+      date: today,
+      /** Bugunun ozeti + kiyas noktalari */
+      today: {
+        ...bugun,
+        expenses: giderToplam,
+        profit: bugun.revenue - giderToplam,
+      },
+      compare: {
+        yesterday: dun,
+        lastWeekSameDay: gecenHafta,
+        avg7: {
+          revenue: ortalamaGunluk,
+          orders: Math.round(sonYediGun.orders / 7),
+          guests: Math.round(sonYediGun.guests / 7),
+          avgTicket: sonYediGun.avgTicket,
+        },
+      },
+      hourly: saatlik.map((row) => ({
+        hour: row.hour,
+        orders: Number(row.orders),
+        revenue: Number(row.revenue),
+      })),
+      byPaymentMethod: odemeler.map((row) => ({
+        method: row.method,
+        amount: row._sum.amount ?? 0,
+        count: row._count._all,
+      })),
+      topProducts: enCokSatan.map((row) => ({
+        name: row.name,
+        quantity: Number(row.quantity),
+        revenue: Number(row.revenue),
+      })),
+      /** "Simdi neye bakmaliyim" — panelin en ustune cikan sinyaller */
+      attention: {
+        openOrders: acikAdisyon,
+        criticalStock: kritikStok,
+        pendingReceipts: bekleyenFis,
+        openShifts: vardiya.length,
+        noShiftOpen: vardiya.length === 0,
+      },
+      labor: mesai,
+    };
+  }
+
+  /** Bir gun/aralik icin kafe + magaza toplami */
+  private async dayTotals(from: Date, to: Date, outletId?: string) {
+    const birim = outletId ? { outletId } : {};
+    const [cafe, store] = await Promise.all([
+      this.prisma.order.aggregate({
+        where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
+        _sum: {
+          total: true,
+          guestCount: true,
+          treatTotal: true,
+          orderDiscountTotal: true,
+          lineDiscountTotal: true,
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.storeSale.aggregate({
+        where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
+        _sum: {
+          total: true,
+          orderDiscountTotal: true,
+          lineDiscountTotal: true,
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const cafeTotal = cafe._sum.total ?? 0;
+    const storeTotal = store._sum.total ?? 0;
+    const revenue = cafeTotal + storeTotal;
+    const orders = cafe._count._all + store._count._all;
+
+    return {
+      revenue,
+      cafeRevenue: cafeTotal,
+      storeRevenue: storeTotal,
+      orders,
+      guests: cafe._sum.guestCount ?? 0,
+      /** Ortalama adisyon/fis tutari — "sepet buyuklugu" */
+      avgTicket: orders > 0 ? Math.round(revenue / orders) : 0,
+      discounts:
+        (cafe._sum.orderDiscountTotal ?? 0) +
+        (cafe._sum.lineDiscountTotal ?? 0) +
+        (store._sum.orderDiscountTotal ?? 0) +
+        (store._sum.lineDiscountTotal ?? 0),
+      treats: cafe._sum.treatTotal ?? 0,
+    };
+  }
+
+  /** Kritik seviyedeki malzeme sayisi — birim verilmezse butun birimler */
+  private async criticalStockCount(outletId?: string): Promise<number> {
+    return this.prisma.ingredientStock.count({
+      where: {
+        ...(outletId ? { outletId } : {}),
+        ingredient: { active: true },
+        currentQty: { lte: this.prisma.ingredientStock.fields.criticalQty },
+      },
+    });
+  }
+
+  /** Bugun calisan personel ve mesai maliyeti */
+  private async laborToday(from: Date, to: Date, outletId?: string) {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ people: bigint; minutes: number; cost: bigint }>
+    >`
+      SELECT COUNT(DISTINCT a."userId") AS people,
+             COALESCE(SUM(
+               GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(a."clockOutAt", now()) - a."clockInAt")) / 60
+                        - a."breakMinutes")
+             ), 0)::float AS minutes,
+             COALESCE(SUM(
+               GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(a."clockOutAt", now()) - a."clockInAt")) / 60
+                        - a."breakMinutes") * COALESCE(u."hourlyRate", 0) / 60
+             ), 0)::bigint AS cost
+      FROM "Attendance" a
+      JOIN "User" u ON u.id = a."userId"
+      WHERE a."tenantId" = ${requireTenantId()}
+        AND (${outletId ?? null}::text IS NULL OR a."outletId" = ${outletId ?? null})
+        AND a."clockInAt" >= ${from} AND a."clockInAt" < ${to}`;
+
+    const row = rows[0];
+    return {
+      people: Number(row?.people ?? 0),
+      minutes: Math.round(Number(row?.minutes ?? 0)),
+      cost: Number(row?.cost ?? 0),
+    };
+  }
+
   /** Gun gun ciro — grafik icin */
-  async revenueSeries(range: DateRange) {
-    return this.prisma.$queryRaw<Array<{ day: Date; cafe: bigint; store: bigint }>>`
+  async revenueSeries(range: DateRange, outletId?: string) {
+    const tenantId = requireTenantId();
+    const birim = outletId ?? null;
+    return this.prisma.$queryRaw<
+      Array<{ day: Date; cafe: bigint; store: bigint }>
+    >`
       WITH days AS (
         SELECT generate_series(${range.from}::date, ${range.to}::date, '1 day')::date AS day
       )
       SELECT
         days.day,
         COALESCE((SELECT SUM(o.total) FROM "Order" o
-                  WHERE o.status = 'PAID' AND o."closedAt"::date = days.day), 0) AS cafe,
+                  WHERE o."tenantId" = ${tenantId}
+                    AND o.status = 'PAID'
+                    AND (${birim}::text IS NULL OR o."outletId" = ${birim})
+                    AND (o."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS cafe,
         COALESCE((SELECT SUM(s.total) FROM "StoreSale" s
-                  WHERE s.status = 'PAID' AND s."closedAt"::date = days.day), 0) AS store
+                  WHERE s."tenantId" = ${tenantId}
+                    AND s.status = 'PAID'
+                    AND (${birim}::text IS NULL OR s."outletId" = ${birim})
+                    AND (s."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS store
       FROM days
       ORDER BY days.day`;
   }
 
   /** En cok satan urunler */
-  async topProducts(range: DateRange, limit = 20) {
+  async topProducts(range: DateRange, limit = 20, outletId?: string) {
     return this.prisma.$queryRaw<
       Array<{ name: string; quantity: number; revenue: bigint; orders: bigint }>
     >`
@@ -111,7 +351,9 @@ export class ReportsService {
              COUNT(DISTINCT l."orderId") AS orders
       FROM "OrderLine" l
       JOIN "Order" o ON o.id = l."orderId"
-      WHERE o.status = 'PAID'
+      WHERE o."tenantId" = ${requireTenantId()}
+        AND (${outletId ?? null}::text IS NULL OR o."outletId" = ${outletId ?? null})
+        AND o.status = 'PAID'
         AND o."closedAt" BETWEEN ${range.from} AND ${range.to}
         AND l."isVoid" = false
       GROUP BY l.name
@@ -119,14 +361,217 @@ export class ReportsService {
       LIMIT ${limit}`;
   }
 
-  /** Saat bazli yogunluk — personel planlamasi icin */
-  async hourlyDistribution(range: DateRange) {
-    return this.prisma.$queryRaw<Array<{ hour: number; orders: bigint; revenue: bigint }>>`
-      SELECT EXTRACT(HOUR FROM o."closedAt")::int AS hour,
+  /**
+   * Urun bazli kafe satislari: secilen aralikta HER urun, limitsiz.
+   *
+   * Ikram satirlari ciroya girmez ama mutfaktan cikan adettir; ayri sutunda
+   * gosterilir ki "kac tane yapildi" sorusu da cevaplansin.
+   */
+  async cafeProductSales(range: DateRange, outletId?: string) {
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        name: string;
+        category: string | null;
+        quantity: number;
+        treated: number;
+        revenue: bigint;
+        orders: bigint;
+      }>
+    >`
+      SELECT l.name,
+             MAX(c.name) AS category,
+             SUM(CASE WHEN l."isTreat" THEN 0 ELSE l.quantity END)::float AS quantity,
+             SUM(CASE WHEN l."isTreat" THEN l.quantity ELSE 0 END)::float AS treated,
+             SUM(l.gross) AS revenue,
+             COUNT(DISTINCT l."orderId") AS orders
+      FROM "OrderLine" l
+      JOIN "Order" o ON o.id = l."orderId"
+      LEFT JOIN "Product" p ON p.id = l."productId"
+      LEFT JOIN "Category" c ON c.id = p."categoryId"
+      WHERE o."tenantId" = ${requireTenantId()}
+        AND (${outletId ?? null}::text IS NULL OR o."outletId" = ${outletId ?? null})
+        AND o.status = 'PAID'
+        AND o."closedAt" BETWEEN ${range.from} AND ${range.to}
+        AND l."isVoid" = false
+      GROUP BY l.name
+      ORDER BY revenue DESC, l.name`;
+    return rows.map((row) => ({
+      name: row.name,
+      category: row.category,
+      quantity: row.quantity,
+      treated: row.treated,
+      revenue: Number(row.revenue),
+      orders: Number(row.orders),
+    }));
+  }
+
+  /**
+   * Urun bazli magaza satislari: beden/renk kirilimiyla, iadeler dusulmus.
+   *
+   * Iade, iadenin YAPILDIGI gune yazilir (kasadan o gun cikti). Boylece
+   * rapordaki net tutar ayni araligin kasa hareketleriyle tutar.
+   */
+  async storeProductSales(range: DateRange, outletId?: string) {
+    const tenantId = requireTenantId();
+    const birim = outletId ?? null;
+    const [sales, returns] = await Promise.all([
+      this.prisma.$queryRaw<
+        Array<{
+          variantId: string | null;
+          name: string;
+          size: string | null;
+          color: string | null;
+          barcode: string | null;
+          category: string | null;
+          quantity: number;
+          revenue: bigint;
+          sales: bigint;
+        }>
+      >`
+        SELECT l."variantId",
+               l.name, l.size, l.color,
+               MAX(l.barcode) AS barcode,
+               MAX(c.name) AS category,
+               SUM(l.quantity)::float AS quantity,
+               SUM(l.gross) AS revenue,
+               COUNT(DISTINCT l."saleId") AS sales
+        FROM "StoreSaleLine" l
+        JOIN "StoreSale" s ON s.id = l."saleId"
+        LEFT JOIN "StoreVariant" v ON v.id = l."variantId"
+        LEFT JOIN "StoreProduct" p ON p.id = v."productId"
+        LEFT JOIN "Category" c ON c.id = p."categoryId"
+        WHERE s."tenantId" = ${tenantId}
+          AND (${birim}::text IS NULL OR s."outletId" = ${birim})
+          AND s.status = 'PAID'
+          AND s."closedAt" BETWEEN ${range.from} AND ${range.to}
+        GROUP BY l."variantId", l.name, l.size, l.color`,
+      this.prisma.$queryRaw<
+        Array<{
+          variantId: string;
+          name: string;
+          size: string | null;
+          color: string | null;
+          barcode: string | null;
+          category: string | null;
+          quantity: number;
+          amount: bigint;
+        }>
+      >`
+        SELECT rl."variantId",
+               p.name, v.size, v.color, v.barcode,
+               c.name AS category,
+               SUM(rl.quantity)::float AS quantity,
+               SUM(rl.total) AS amount
+        FROM "StoreReturnLine" rl
+        JOIN "StoreReturn" r ON r.id = rl."returnId"
+        JOIN "StoreVariant" v ON v.id = rl."variantId"
+        JOIN "StoreProduct" p ON p.id = v."productId"
+        LEFT JOIN "Category" c ON c.id = p."categoryId"
+        WHERE r."tenantId" = ${tenantId}
+          AND (${birim}::text IS NULL OR r."outletId" = ${birim})
+          AND r."createdAt" BETWEEN ${range.from} AND ${range.to}
+        GROUP BY rl."variantId", p.name, v.size, v.color, v.barcode, c.name`,
+    ]);
+
+    type Row = {
+      name: string;
+      size: string | null;
+      color: string | null;
+      barcode: string | null;
+      category: string | null;
+      quantity: number;
+      revenue: number;
+      sales: number;
+      returnedQuantity: number;
+      returnedAmount: number;
+    };
+    const rows = new Map<string, Row>();
+    // Ayni varyant satista farkli adla gecmis olabilir (urun adi sonradan
+    // duzeltildi); anahtar varyanttir, ad ilk gorulenden alinir.
+    const anahtar = (
+      variantId: string | null,
+      name: string,
+      size: string | null,
+      color: string | null,
+    ) => variantId ?? `${name}|${size ?? ""}|${color ?? ""}`;
+
+    for (const row of sales) {
+      const key = anahtar(row.variantId, row.name, row.size, row.color);
+      const mevcut = rows.get(key);
+      if (mevcut) {
+        mevcut.quantity += row.quantity;
+        mevcut.revenue += Number(row.revenue);
+        mevcut.sales += Number(row.sales);
+      } else {
+        rows.set(key, {
+          name: row.name,
+          size: row.size,
+          color: row.color,
+          barcode: row.barcode,
+          category: row.category,
+          quantity: row.quantity,
+          revenue: Number(row.revenue),
+          sales: Number(row.sales),
+          returnedQuantity: 0,
+          returnedAmount: 0,
+        });
+      }
+    }
+    for (const row of returns) {
+      const mevcut = rows.get(row.variantId);
+      if (mevcut) {
+        mevcut.returnedQuantity += row.quantity;
+        mevcut.returnedAmount += Number(row.amount);
+      } else {
+        // Araliktan once satilmis, aralikta iade edilmis
+        rows.set(row.variantId, {
+          name: row.name,
+          size: row.size,
+          color: row.color,
+          barcode: row.barcode,
+          category: row.category,
+          quantity: 0,
+          revenue: 0,
+          sales: 0,
+          returnedQuantity: row.quantity,
+          returnedAmount: Number(row.amount),
+        });
+      }
+    }
+
+    return [...rows.values()]
+      .map((row) => ({
+        ...row,
+        netQuantity: row.quantity - row.returnedQuantity,
+        netRevenue: row.revenue - row.returnedAmount,
+      }))
+      .sort(
+        (a, b) =>
+          b.netRevenue - a.netRevenue || a.name.localeCompare(b.name, "tr"),
+      );
+  }
+
+  /**
+   * Saat bazli yogunluk — personel planlamasi icin.
+   *
+   * Tarihler veritabaninda UTC saklanir. Duz `EXTRACT(HOUR ...)` UTC saati
+   * verir ve Turkiye'de sabah 09:00'daki satis raporda 06:00 gorunur; bu da
+   * "en yogun saat" bilgisini üç saat kaydirir. Bu yuzden once UTC olarak
+   * etiketleyip isletmenin saatine ceviriyoruz.
+   */
+  async hourlyDistribution(range: DateRange, outletId?: string) {
+    return this.prisma.$queryRaw<
+      Array<{ hour: number; orders: bigint; revenue: bigint }>
+    >`
+      SELECT EXTRACT(
+               HOUR FROM (o."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})
+             )::int AS hour,
              COUNT(*) AS orders,
              SUM(o.total) AS revenue
       FROM "Order" o
-      WHERE o.status = 'PAID' AND o."closedAt" BETWEEN ${range.from} AND ${range.to}
+      WHERE o."tenantId" = ${requireTenantId()}
+        AND (${outletId ?? null}::text IS NULL OR o."outletId" = ${outletId ?? null})
+        AND o.status = 'PAID' AND o."closedAt" BETWEEN ${range.from} AND ${range.to}
       GROUP BY hour
       ORDER BY hour`;
   }
@@ -135,27 +580,31 @@ export class ReportsService {
   async finance(range: DateRange) {
     const [cafe, store, expensesByCategory, consumption] = await Promise.all([
       this.prisma.order.aggregate({
-        where: { status: 'PAID', closedAt: { gte: range.from, lte: range.to } },
+        where: { status: "PAID", closedAt: { gte: range.from, lte: range.to } },
         _sum: { total: true, netTotal: true, vatTotal: true },
       }),
       this.prisma.storeSale.aggregate({
-        where: { status: 'PAID', closedAt: { gte: range.from, lte: range.to } },
+        where: { status: "PAID", closedAt: { gte: range.from, lte: range.to } },
         _sum: { total: true, netTotal: true, vatTotal: true },
       }),
       this.prisma.expense.groupBy({
-        by: ['category'],
+        by: ["category"],
         where: { paidAt: { gte: range.from, lte: range.to } },
         _sum: { amount: true },
       }),
       this.prisma.$queryRaw<Array<{ cost: bigint }>>`
         SELECT COALESCE(SUM(ABS(m.quantity) * m."unitCost"), 0)::bigint AS cost
         FROM "StockMove" m
-        WHERE m.type IN ('CONSUMPTION', 'WASTE')
+        WHERE m."tenantId" = ${requireTenantId()}
+          AND m.type IN ('CONSUMPTION', 'WASTE')
           AND m."createdAt" BETWEEN ${range.from} AND ${range.to}`,
     ]);
 
     const revenue = (cafe._sum.total ?? 0) + (store._sum.total ?? 0);
-    const expenseTotal = expensesByCategory.reduce((sum, row) => sum + (row._sum.amount ?? 0), 0);
+    const expenseTotal = expensesByCategory.reduce(
+      (sum, row) => sum + (row._sum.amount ?? 0),
+      0,
+    );
     const materialCost = Number(consumption[0]?.cost ?? 0);
 
     return {
@@ -179,25 +628,35 @@ export class ReportsService {
     };
   }
 
-  /** Depodaki malin parasal degeri */
-  async stockValue() {
+  /** Depodaki malin parasal degeri — birim verilmezse butun birimler */
+  async stockValue(outletId?: string) {
+    const tenantId = requireTenantId();
     const [kitchen, store] = await Promise.all([
+      // Stok artik birim basina tutulur; deger butun birimlerin toplamidir.
       this.prisma.$queryRaw<Array<{ value: bigint }>>`
-        SELECT COALESCE(SUM("currentQty" * "unitCost"), 0)::bigint AS value
-        FROM "Ingredient" WHERE active = true`,
+        SELECT COALESCE(SUM(s."currentQty" * i."unitCost"), 0)::bigint AS value
+        FROM "IngredientStock" s
+        JOIN "Ingredient" i ON i.id = s."ingredientId"
+        WHERE s."tenantId" = ${tenantId}
+          AND (${outletId ?? null}::text IS NULL OR s."outletId" = ${outletId ?? null})
+          AND i.active = true`,
       this.prisma.$queryRaw<Array<{ value: bigint; units: bigint }>>`
-        SELECT COALESCE(SUM(v.stock * COALESCE(v.price, p.price)), 0)::bigint AS value,
-               COALESCE(SUM(v.stock), 0)::bigint AS units
-        FROM "StoreVariant" v
+        SELECT COALESCE(SUM(vs.stock * COALESCE(v.price, p.price)), 0)::bigint AS value,
+               COALESCE(SUM(vs.stock), 0)::bigint AS units
+        FROM "VariantStock" vs
+        JOIN "StoreVariant" v ON v.id = vs."variantId"
         JOIN "StoreProduct" p ON p.id = v."productId"
-        WHERE v.active = true`,
+        WHERE vs."tenantId" = ${tenantId}
+          AND (${outletId ?? null}::text IS NULL OR vs."outletId" = ${outletId ?? null})
+          AND v.active = true`,
     ]);
 
     return {
       kitchenValue: Number(kitchen[0]?.value ?? 0) as Kurus,
       storeValue: Number(store[0]?.value ?? 0) as Kurus,
       storeUnits: Number(store[0]?.units ?? 0),
-      total: (Number(kitchen[0]?.value ?? 0) + Number(store[0]?.value ?? 0)) as Kurus,
+      total: (Number(kitchen[0]?.value ?? 0) +
+        Number(store[0]?.value ?? 0)) as Kurus,
     };
   }
 
@@ -205,7 +664,7 @@ export class ReportsService {
   auditLog(input: { limit?: number; action?: string }) {
     return this.prisma.auditLog.findMany({
       where: input.action ? { action: { startsWith: input.action } } : {},
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       take: input.limit ?? 100,
       include: {
         user: { select: { name: true, role: true } },
@@ -215,14 +674,20 @@ export class ReportsService {
   }
 
   /** Yazarkasa gecmisi — mali belge listesi */
-  fiscalDocuments(range: DateRange) {
+  fiscalDocuments(range: DateRange, outletId?: string) {
     return this.prisma.fiscalDocument.findMany({
-      where: { createdAt: { gte: range.from, lte: range.to } },
-      orderBy: { createdAt: 'desc' },
+      where: {
+        createdAt: { gte: range.from, lte: range.to },
+        ...(outletId ? { outletId } : {}),
+      },
+      orderBy: { createdAt: "desc" },
       include: {
         order: { select: { code: true } },
         storeSale: { select: { code: true } },
         createdBy: { select: { name: true } },
+        // Kartla mi nakitle mi alindi: bolunmus odemede birden fazla satir olur
+        payments: { select: { method: true, amount: true } },
+        refunds: { select: { method: true, amount: true } },
       },
     });
   }
@@ -230,8 +695,8 @@ export class ReportsService {
   /** Sayilari JSON'a cevirirken bigint sorunu olmasin diye */
   static toNumber(value: bigint | number | Prisma.Decimal | null): number {
     if (value === null) return 0;
-    if (typeof value === 'number') return value;
-    if (typeof value === 'bigint') return Number(value);
+    if (typeof value === "number") return value;
+    if (typeof value === "bigint") return Number(value);
     return Number(value.toString());
   }
 }

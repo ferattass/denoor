@@ -15,12 +15,15 @@ export function BarChart({
   bars,
   format,
   tone = 'orange',
-  emptyText = 'Bu aralikta kayit yok',
+  emptyText = 'Bu aralıkta kayıt yok',
+  /** Cok sutunlu grafiklerde (30 gun) etiketleri seyreltmek icin: "chart--dense" */
+  variant,
 }: {
   bars: Bar[];
   format: (value: number) => string;
   tone?: 'orange' | 'navy';
   emptyText?: string;
+  variant?: string;
 }) {
   const peak = Math.max(0, ...bars.map((bar) => bar.value));
   if (bars.length === 0 || peak === 0) {
@@ -28,7 +31,7 @@ export function BarChart({
   }
 
   return (
-    <div className="chart">
+    <div className={`chart${variant ? ` ${variant}` : ''}`}>
       {bars.map((bar, index) => (
         <div className="chart__col" key={`${bar.label}-${index}`} title={bar.hint ?? `${bar.label}: ${format(bar.value)}`}>
           <span className="chart__value">{bar.value > 0 ? format(bar.value) : ''}</span>

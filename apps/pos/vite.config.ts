@@ -23,5 +23,23 @@ export default defineConfig({
       '/socket.io': { target: 'http://localhost:5180', ws: true, changeOrigin: true },
     },
   },
+  /**
+   * Derleme damgasi.
+   *
+   * "Kasa yeni surumu aldi mi?" sorusu tahminle cevaplanamaz; ekranin
+   * altinda yazar. Saha cagrilarinin yarisi eski surumle konusmaktan
+   * cikiyor.
+   */
+  define: {
+    __SURUM__: JSON.stringify(
+      new Date().toLocaleString('tr-TR', {
+        timeZone: 'Europe/Istanbul',
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    ),
+  },
   build: { outDir: 'dist', sourcemap: true },
 });

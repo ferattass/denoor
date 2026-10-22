@@ -27,6 +27,8 @@ export interface Order {
   lines: OrderLine[];
   table: { id: string; name: string; areaId: string } | null;
   openedBy: { id: string; name: string };
+  /** Secilen cari hesap — iskontosu adisyona uygulanmistir */
+  account?: { id: string; name: string; discountPercent: number } | null;
   payments: Array<{
     id: string;
     method: string;
@@ -117,6 +119,79 @@ export interface Ingredient {
   active: boolean;
 }
 
+/**
+ * Magaza satisi.
+ *
+ * Iade ekrani bunu kullanir: iade tutari bugunku etiketten degil, satirin
+ * `gross` degerinden (musterinin gercekten odedigi tutar) hesaplanir.
+ */
+export interface StoreSaleRow {
+  id: string;
+  code: string;
+  status: string;
+  total: number;
+  createdAt: string;
+  closedAt: string | null;
+  createdBy: { name: string } | null;
+  /** Musteri (cari) kaydi: telefonu kimlik, iade de cariye yazilabilir */
+  account?: { id: string; name: string; phone?: string | null } | null;
+  lines: Array<{
+    id: string;
+    variantId: string | null;
+    name: string;
+    size: string | null;
+    color: string | null;
+    barcode: string | null;
+    quantity: number;
+    unitPrice: number;
+    gross: number;
+  }>;
+  /** Bu satistan yapilmis iadeler — kalan iade edilebilir adet buradan cikar */
+  returns?: Array<{
+    id?: string;
+    createdAt?: string;
+    type?: 'RETURN' | 'EXCHANGE';
+    reason?: string | null;
+    total?: number;
+    createdBy?: { name: string } | null;
+    lines: Array<{ variantId: string; quantity: number }>;
+  }>;
+}
+
+/**
+ * Magazadan alisveris yapmis musteri.
+ *
+ * Iade ekrani bu listeyle baslar: kasiyer once kisiyi bulur, sonra onun
+ * satislarina iner. Numara kimlik oldugu icin liste telefonla aranir.
+ */
+export interface StoreCustomerRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  discountPercent: number;
+  active: boolean;
+  saleCount: number;
+  /** Kurus */
+  totalSpent: number;
+  lastSaleAt: string | null;
+  returnCount: number;
+  /** Kurus */
+  returnTotal: number;
+  lastReturnAt: string | null;
+}
+
+export interface StoreCustomerHistory {
+  customer: {
+    id: string;
+    name: string;
+    phone: string | null;
+    discountPercent: number;
+    note: string | null;
+  };
+  /** Musterinin BUTUN odenmis satislari — tarih siniri yok */
+  sales: StoreSaleRow[];
+}
+
 export interface StoreProductRow {
   id: string;
   name: string;
@@ -132,15 +207,35 @@ export interface StoreProductRow {
     size: string;
     color: string;
     barcode: string;
+    /** Stok kodu (Excel'deki "Stok Kodu") */
+    sku: string | null;
     price: number;
+    /** Alis fiyati (kurus); girilmemisse null */
+    cost: number | null;
     stock: number;
     critical: boolean;
+    criticalStock: number;
   }>;
 }
+
+export type TenantStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELLED';
 
 export interface Session {
   user: { id: string; name: string; role: Role };
   device: { id: string; name: string; type: DeviceType };
+  /** Cihazin bagli oldugu birim — satis ve stok buraya yazilir */
+  outlet: { id: string; name: string; kind: 'CAFE' | 'STORE' };
+  /** Cihazin bagli oldugu isletme ve abonelik durumu */
+  tenant: {
+    id: string;
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    plan: string;
+    status: TenantStatus;
+    trialEndsAt: string | null;
+    currentPeriodEnd: string | null;
+  };
   permissions: Permission[];
 }
 
@@ -163,6 +258,38 @@ export interface Shift {
   openedAt: string;
   openedBy?: { id: string; name: string };
   _count?: { orders: number; payments: number };
+  /** Onceki kasa gununden acik kalmis; satis almaz, once kapatilmali */
+  stale?: boolean;
+}
+
+/**
+ * Esit bolme onizlemesi.
+ *
+ * Parca tutarlarini SUNUCU hesaplar; ekran yalnizca gosterir ve "kacinci
+ * parca" bilgisini geri gonderir. Tutar ekranda hesaplansaydi yuvarlama
+ * farki dogrudan mali kayda girerdi.
+ */
+export interface SplitPlan {
+  mode: 'EQUAL';
+  people: number;
+  total: number;
+  paid: number;
+  due: number;
+  parts: Array<{ share: number; amount: number }>;
+}
+
+/** Kisi bazli bolmede sunucuya gonderilen bolme bicimi */
+export type SplitInput =
+  | { mode: 'EQUAL'; people: number; share: number }
+  /** quantities: kalem id -> kac adedi odeniyor (verilmeyen kalemin tamami) */
+  | { mode: 'LINES'; lineIds: string[]; quantities?: Record<string, number> };
+
+/** Iki adisyonun birlestirilmesi sonucu */
+export interface MergeResult {
+  order: Order;
+  /** Iptal edilen kaynak adisyonun numarasi */
+  mergedFrom: string;
+  movedLines: number;
 }
 
 export interface PaymentResult {
@@ -181,7 +308,15 @@ export interface ReceiptView {
   tableName: string;
   openedAt: string;
   closedAt: string | null;
-  lines: Array<{ name: string; quantity: number; unitPrice: number; gross: number; isTreat: boolean }>;
+  lines: Array<{
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    gross: number;
+    isTreat: boolean;
+    /** Fiste urunun yaninda "%10" olarak yazilir */
+    vatRate?: number | null;
+  }>;
   subtotal: number;
   discountTotal: number;
   treatTotal: number;
@@ -243,6 +378,9 @@ export interface FiscalDocumentRow {
   order: { code: string } | null;
   storeSale: { code: string } | null;
   createdBy: { name: string };
+  payments: Array<{ method: string; amount: number }>;
+  /** Iade belgesinde para bu yontemle geri verildi */
+  refunds: Array<{ method: string; amount: number }>;
 }
 
 export interface PendingDocumentRow {
@@ -300,4 +438,168 @@ export interface DailyReport {
   discounts: number;
   treats: number;
   grossProfit: number;
+}
+
+/**
+ * Yonetim panelinin ozet ekrani (/reports/dashboard). Sahibin "bugun nasil
+ * gidiyor" sorusunu tek istekte cevaplar; takip ekranlari da buradan beslenir.
+ */
+export interface DashboardReport {
+  date: string;
+  today: {
+    revenue: number;
+    cafeRevenue: number;
+    storeRevenue: number;
+    orders: number;
+    guests: number;
+    avgTicket: number;
+    discounts: number;
+    treats: number;
+    expenses: number;
+    profit: number;
+  };
+  compare: {
+    yesterday: { revenue: number; orders: number; guests: number; avgTicket: number };
+    lastWeekSameDay: { revenue: number; orders: number; guests: number; avgTicket: number };
+    avg7: { revenue: number; orders: number; guests: number; avgTicket: number };
+  };
+  hourly: Array<{ hour: number; revenue: number; orders: number }>;
+  byPaymentMethod: Array<{ method: string; amount: number; count: number }>;
+  topProducts: Array<{ name: string; quantity: number; revenue: number }>;
+  attention: {
+    openOrders: number;
+    criticalStock: number;
+    pendingReceipts: number;
+    openShifts: number;
+    noShiftOpen: boolean;
+  };
+  labor: { people: number; minutes: number; cost: number };
+}
+
+export interface StockValue {
+  kitchenValue: number;
+  storeValue: number;
+  storeUnits: number;
+  total: number;
+}
+
+/** Bir stok hareketi (/inventory/history) — kim, ne zaman, ne kadar girdi/dustu */
+export interface StockMoveRow {
+  id: string;
+  type: 'PURCHASE' | 'CONSUMPTION' | 'WASTE' | 'COUNT_ADJUST' | 'SALE' | 'RETURN' | 'TRANSFER';
+  quantity: string;
+  beforeQty: string;
+  afterQty: string;
+  unitCost: number | null;
+  note: string | null;
+  createdAt: string;
+  ingredient: { name: string; unit: string };
+  createdBy: { name: string } | null;
+}
+
+/** Masa raporu (/reports/tables) */
+export interface TableReport {
+  range: { from: string; to: string };
+  tables: Array<{
+    tableId: string;
+    tableName: string;
+    areaName: string | null;
+    visits: number;
+    revenue: number;
+    avgTicket: number;
+    avgMinutes: number;
+    maxMinutes: number;
+    guests: number;
+    perGuest: number;
+    revenuePerHour: number;
+  }>;
+}
+
+/** Personel performansi (/reports/staff-performance) */
+export interface StaffPerfRow {
+  userId: string;
+  userName: string;
+  orders: number;
+  revenue: number;
+  guests: number;
+  avgTicket: number;
+  discounts: number;
+  treats: number;
+  voidedLines: number;
+  avgMinutes: number;
+  givenAwayPercent: number;
+}
+
+/** Stok denetimi (/reports/stock-audit) — isletme sahibinin uzaktan baktigi rapor */
+export interface StockAuditRow {
+  ingredientId: string;
+  name: string;
+  unit: string;
+  unitCost: number;
+  /** Mal kabul */
+  purchased: number;
+  /** Recete geregi kullanilan — satisin karsiligi var, kayip DEGIL */
+  consumed: number;
+  /** Fire: dokulen/bozulan */
+  wasted: number;
+  /** Sayimda eksik cikan */
+  countShort: number;
+  /** Sayimda fazla cikan */
+  countOver: number;
+  currentQty: number;
+  criticalQty: number;
+  /** (fire + sayim eksigi) x birim maliyet, kurus */
+  lossValue: number;
+  durum: 'TUKENDI' | 'KRITIK' | 'NORMAL';
+}
+
+export interface StockAuditReport {
+  from: string;
+  to: string;
+  rows: StockAuditRow[];
+  ozet: {
+    wasteValue: number;
+    shortValue: number;
+    lossValue: number;
+    purchaseValue: number;
+    tukenenSayisi: number;
+    kritikSayisi: number;
+  };
+}
+
+/** Derleme damgasi — vite.config.ts icindeki `define` ile gomulur */
+declare global {
+  const __SURUM__: string;
+}
+
+/** Cari hesap (veresiye). `balance` arti ise musterinin borcu vardir. */
+export interface CustomerAccount {
+  id: string;
+  name: string;
+  phone: string | null;
+  taxNo: string | null;
+  note: string | null;
+  discountPercent: number;
+  /** Kurus; bos = sinir yok */
+  creditLimit: number | null;
+  active: boolean;
+  balance: number;
+  createdAt: string;
+}
+
+export interface AccountEntry {
+  id: string;
+  type: 'SALE' | 'COLLECTION' | 'REFUND' | 'ADJUSTMENT';
+  /** Kurus; arti borc, eksi tahsilat/iade */
+  amount: number;
+  method: string | null;
+  note: string | null;
+  /** Adisyon ya da satis kodu */
+  code: string | null;
+  createdAt: string;
+  createdBy: { name: string } | null;
+}
+
+export interface CustomerAccountDetail extends CustomerAccount {
+  entries: AccountEntry[];
 }

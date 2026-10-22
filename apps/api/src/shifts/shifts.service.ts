@@ -2,7 +2,10 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { Prisma, type Shift } from '@prisma/client';
 import { SalesChannel, sum, type Kurus } from '@denoor/shared';
 import { AuditService } from '../common/audit.service';
+import { settledDocumentFilter } from '../common/payment-states';
+import { sameRegisterDay } from '../common/dates';
 import type { AuthContext } from '../common/auth.decorators';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OkcService } from '../okc/okc.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -25,27 +28,51 @@ export class ShiftsService {
     private readonly realtime: RealtimeService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
-  /** Cihazda acik vardiya; yoksa null */
-  current(deviceId: string) {
-    return this.prisma.shift.findFirst({
+  /**
+   * Cihazda acik vardiya; yoksa null.
+   * `stale`: onceki kasa gununden acik kalmis, satis almaz — once kapatilmali.
+   */
+  async current(deviceId: string) {
+    const shift = await this.prisma.shift.findFirst({
       where: { deviceId, status: 'OPEN' },
       include: {
         openedBy: { select: { id: true, name: true } },
         _count: { select: { orders: true, payments: true } },
       },
     });
+    return shift ? { ...shift, stale: !sameRegisterDay(shift.openedAt, new Date()) } : null;
   }
 
   /**
-   * Odeme alabilmek icin acik vardiya sarttir.
-   * Aksi halde gun sonunda hangi paranin hangi vardiyaya ait oldugu bilinmez.
+   * Odeme, iade ve kasa hareketi icin BUGUN acilmis vardiya sarttir.
+   *
+   * Dunden kapatilmamis kasayla satis yapilirsa bugunun parasi dunku gun
+   * sonuna yazilir ve sabah kasa acilisi hic yapilmamis olur. Sahada oldu.
    */
   async requireOpen(deviceId: string): Promise<Shift> {
+    const shift = await this.findOpen(deviceId);
+    if (!sameRegisterDay(shift.openedAt, new Date())) {
+      const acilis = shift.openedAt.toLocaleString('tr-TR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      throw new ConflictException(
+        `Kasa onceki gunden acik kalmis (${acilis}). Once gun sonunu alip kasayi kapatin, sonra bugunun kasasini acin.`,
+      );
+    }
+    return shift;
+  }
+
+  /** Acik vardiya, gunune bakmadan — dunden kalan kasa da kapatilabilmeli */
+  private async findOpen(deviceId: string): Promise<Shift> {
     const shift = await this.prisma.shift.findFirst({ where: { deviceId, status: 'OPEN' } });
     if (!shift) {
-      throw new ConflictException('Once vardiya (kasa) acilmali. Kasa acilisi yapin.');
+      throw new ConflictException('Once kasa acilisi yapilmali. Gun Basi ekranindan kasayi acin.');
     }
     return shift;
   }
@@ -62,6 +89,7 @@ export class ShiftsService {
     const shift = await this.prisma.$transaction(async (tx) => {
       const created = await tx.shift.create({
         data: {
+          outletId: auth.outletId,
           deviceId: auth.deviceId,
           channel,
           openingFloat: input.openingFloat,
@@ -71,6 +99,7 @@ export class ShiftsService {
       if (input.openingFloat > 0) {
         await tx.cashMovement.create({
           data: {
+            outletId: auth.outletId,
             shiftId: created.id,
             type: 'OPENING_FLOAT',
             amount: input.openingFloat,
@@ -89,6 +118,15 @@ export class ShiftsService {
       after: { openingFloat: input.openingFloat },
     });
     this.realtime.shiftUpdated({ shiftId: shift.id, status: 'OPEN', deviceId: auth.deviceId });
+    // Sahibin telefonuna; beklenmez, gonderilemezse kasa acilisi etkilenmez
+    this.notifications.shiftOpened({
+      tenantId: auth.tenantId,
+      channel: shift.channel,
+      deviceId: auth.deviceId,
+      userName: auth.userName,
+      openedAt: shift.openedAt,
+      openingFloat: shift.openingFloat,
+    });
     return shift;
   }
 
@@ -102,6 +140,7 @@ export class ShiftsService {
 
     const movement = await this.prisma.cashMovement.create({
       data: {
+        outletId: auth.outletId,
         shiftId: shift.id,
         type: input.type,
         amount: signed,
@@ -134,7 +173,9 @@ export class ShiftsService {
     const [payments, movements, expenses, orderStats, storeStats] = await Promise.all([
       this.prisma.payment.groupBy({
         by: ['method'],
-        where: { shiftId },
+        // Fisi kesilemeyen (FAILED) tahsilat kasada YOKTUR: bakiye hesabi da
+        // saymaz, kasiyer tekrar tahsil eder. Ikisi ayni listeyi kullanmali.
+        where: { shiftId, document: settledDocumentFilter },
         _sum: { amount: true },
         _count: { _all: true },
       }),
@@ -166,9 +207,18 @@ export class ShiftsService {
       movements.filter((m) => m.type === 'CASH_OUT').map((m) => m.amount as Kurus),
     );
     const expenseTotal = expenses._sum.amount ?? 0;
+    // Nakit iade kasadan PARA CIKARIR. Hareket kaydi negatif tutulur, bu
+    // yuzden toplama eklenir. Buraya girmezse gun sonunda kasa iade tutari
+    // kadar eksik cikar ve kimse sebebini bulamaz — kafe iadesi de magaza
+    // iadesi de ayni yerden geciyor.
+    const refundTotal = sum(
+      movements.filter((m) => m.type === 'REFUND').map((m) => m.amount as Kurus),
+    );
 
-    // Kasada olmasi gereken = acilis + nakit satis + elle girisler - elle cikislar - kasadan odenen gider
-    const expectedCash = shift.openingFloat + cashSales + manualIn + manualOut - expenseTotal;
+    // Kasada olmasi gereken = acilis + nakit satis + elle girisler - elle cikislar
+    //                         - nakit iade - kasadan odenen gider
+    const expectedCash =
+      shift.openingFloat + cashSales + manualIn + manualOut + refundTotal - expenseTotal;
 
     return {
       shift,
@@ -178,6 +228,7 @@ export class ShiftsService {
         cashSales,
         manualIn,
         manualOut: Math.abs(manualOut),
+        refunds: Math.abs(refundTotal),
         expenses: expenseTotal,
         expectedCash,
         salesTotal: (orderStats._sum.total ?? 0) + (storeStats._sum.total ?? 0),
@@ -192,7 +243,7 @@ export class ShiftsService {
 
   /** X raporu: gun kapanmadan ara toplam. Cihazdan da alinir. */
   async xReport(auth: AuthContext) {
-    const shift = await this.requireOpen(auth.deviceId);
+    const shift = await this.findOpen(auth.deviceId);
     const summary = await this.summary(shift.id);
 
     let device: unknown = null;
@@ -211,10 +262,12 @@ export class ShiftsService {
    * cihazdan Z raporu alinir ve kasa sayimi kaydedilir.
    */
   async close(auth: AuthContext, input: { countedCash: number; notes?: string; force?: boolean }) {
-    const shift = await this.requireOpen(auth.deviceId);
+    const shift = await this.findOpen(auth.deviceId);
 
+    // Yalnizca bu kasanin kanali onemli: ust kattaki magaza, alt katta
+    // musteri hala oturuyor diye gun sonu yapamamazlik etmemeli.
     const openOrders = await this.prisma.order.count({
-      where: { status: 'OPEN', ...(shift.channel === 'CAFE' ? {} : {}) },
+      where: { status: 'OPEN', channel: shift.channel },
     });
     if (openOrders > 0 && !input.force) {
       throw new ConflictException(
@@ -249,6 +302,7 @@ export class ShiftsService {
     const closed = await this.prisma.$transaction(async (tx) => {
       await tx.cashMovement.create({
         data: {
+          outletId: auth.outletId,
           shiftId: shift.id,
           type: 'CLOSING_COUNT',
           amount: 0,
@@ -261,6 +315,7 @@ export class ShiftsService {
         await tx.zReport.upsert({
           where: { shiftId: shift.id },
           create: {
+            outletId: shift.outletId,
             shiftId: shift.id,
             reportNo: deviceReport.reportNo ?? null,
             printedAt: deviceReport.printedAt,
@@ -297,6 +352,15 @@ export class ShiftsService {
       after: { countedCash: input.countedCash, expectedCash, difference, zReportNo: closed.zReportNo },
     });
     this.realtime.shiftUpdated({ shiftId: shift.id, status: 'CLOSED' });
+    this.notifications.shiftClosed({
+      tenantId: auth.tenantId,
+      channel: shift.channel,
+      deviceId: auth.deviceId,
+      userName: auth.userName,
+      closedAt: closed.closedAt ?? new Date(),
+      salesTotal: summary.totals.salesTotal,
+      difference,
+    });
 
     return {
       shift: closed,

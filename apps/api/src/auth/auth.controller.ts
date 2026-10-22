@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 const loginSchema = z.object({
   userId: z.string().min(1, 'Kullanici secilmeli'),
   pin: z.string().regex(/^\d{4,6}$/, 'PIN 4-6 haneli olmali'),
+  outletId: z.string().optional(),
 });
 
 const refreshSchema = z.object({
@@ -30,7 +31,7 @@ export class AuthController {
     @Body(zodBody(loginSchema)) body: z.infer<typeof loginSchema>,
     @Headers('x-device-token') deviceToken?: string,
   ) {
-    return this.auth.login(deviceToken, body.userId, body.pin);
+    return this.auth.login(deviceToken, body.userId, body.pin, body.outletId);
   }
 
   @Public()

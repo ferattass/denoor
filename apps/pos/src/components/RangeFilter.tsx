@@ -11,17 +11,17 @@ export interface Range {
   to: string;
 }
 
-export type Preset = 'bugun' | 'hafta' | 'ay' | 'son30' | 'ozel';
+export type Preset = 'bugün' | 'hafta' | 'ay' | 'son30' | 'özel';
 
 export function isoDate(date: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function rangeFor(preset: Exclude<Preset, 'ozel'>, today = new Date()): Range {
+export function rangeFor(preset: Exclude<Preset, 'özel'>, today = new Date()): Range {
   const to = isoDate(today);
   switch (preset) {
-    case 'bugun':
+    case 'bugün':
       return { from: to, to };
     case 'hafta': {
       // Hafta pazartesi baslar
@@ -39,23 +39,23 @@ export function rangeFor(preset: Exclude<Preset, 'ozel'>, today = new Date()): R
   }
 }
 
-const LABELS: Array<{ key: Exclude<Preset, 'ozel'>; label: string }> = [
-  { key: 'bugun', label: 'Bugun' },
+const LABELS: Array<{ key: Exclude<Preset, 'özel'>; label: string }> = [
+  { key: 'bugün', label: 'Bugün' },
   { key: 'hafta', label: 'Bu hafta' },
   { key: 'ay', label: 'Bu ay' },
-  { key: 'son30', label: 'Son 30 gun' },
+  { key: 'son30', label: 'Son 30 gün' },
 ];
 
-export function useRange(initial: Exclude<Preset, 'ozel'> = 'ay') {
+export function useRange(initial: Exclude<Preset, 'özel'> = 'ay') {
   const [preset, setPreset] = useState<Preset>(initial);
   const [range, setRange] = useState<Range>(() => rangeFor(initial));
 
-  const choose = (next: Exclude<Preset, 'ozel'>): void => {
+  const choose = (next: Exclude<Preset, 'özel'>): void => {
     setPreset(next);
     setRange(rangeFor(next));
   };
   const edit = (patch: Partial<Range>): void => {
-    setPreset('ozel');
+    setPreset('özel');
     setRange((current) => ({ ...current, ...patch }));
   };
 
@@ -71,7 +71,7 @@ export function RangeFilter({
 }: {
   preset: Preset;
   range: Range;
-  onChoose: (preset: Exclude<Preset, 'ozel'>) => void;
+  onChoose: (preset: Exclude<Preset, 'özel'>) => void;
   onEdit: (patch: Partial<Range>) => void;
   children?: React.ReactNode;
 }) {

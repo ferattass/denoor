@@ -16,9 +16,10 @@ interface UserRow {
 }
 
 const ROLE_LABEL: Record<Role, string> = {
-  ADMIN: 'Isletme Sahibi',
-  MANAGER: 'Mudur',
-  STAFF: 'Personel',
+  SAHIP: 'İşletme Sahibi',
+  KAFE: 'Kafe',
+  MAGAZA: 'Mağaza',
+  MUTFAK: 'Mutfak',
 };
 
 export function AdminUsers() {
@@ -31,7 +32,7 @@ export function AdminUsers() {
     pin: string;
     phone: string;
     hourlyRate: string;
-  }>({ name: '', role: Role.STAFF, pin: '', phone: '', hourlyRate: '' });
+  }>({ name: '', role: Role.MUTFAK, pin: '', phone: '', hourlyRate: '' });
 
   const users = useQuery({
     queryKey: ['users'],
@@ -39,7 +40,7 @@ export function AdminUsers() {
   });
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const done = (message: string) => {
     void client.invalidateQueries({ queryKey: ['users'] });
@@ -68,7 +69,7 @@ export function AdminUsers() {
 
   const toggleActive = useMutation({
     mutationFn: (user: UserRow) => api.patch(`/staff/users/${user.id}`, { active: !user.active }),
-    onSuccess: () => done('Guncellendi'),
+    onSuccess: () => done('Güncellendi'),
     onError: fail,
   });
 
@@ -76,7 +77,7 @@ export function AdminUsers() {
     setEditing(user);
     setForm(
       user === 'new'
-        ? { name: '', role: Role.STAFF, pin: '', phone: '', hourlyRate: '' }
+        ? { name: '', role: Role.MUTFAK, pin: '', phone: '', hourlyRate: '' }
         : {
             name: user.name,
             role: user.role,
@@ -90,7 +91,7 @@ export function AdminUsers() {
   return (
     <div className="content">
       <div className="page-head">
-        <h1>Kullanicilar</h1>
+        <h1>Kullanıcılar</h1>
         <button
           type="button"
           className="btn btn--primary"
@@ -126,7 +127,7 @@ export function AdminUsers() {
               </td>
               <td style={{ display: 'flex', gap: 6 }}>
                 <button type="button" className="btn btn--ghost" onClick={() => openForm(user)}>
-                  Duzenle
+                  Düzenle
                 </button>
                 <button
                   type="button"
@@ -143,12 +144,12 @@ export function AdminUsers() {
 
       {editing && (
         <Modal
-          title={editing === 'new' ? 'Yeni Personel' : 'Personel Duzenle'}
+          title={editing === 'new' ? 'Yeni Personel' : 'Personel Düzenle'}
           onClose={() => setEditing(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setEditing(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -191,7 +192,7 @@ export function AdminUsers() {
           </div>
           <div className="field">
             <label htmlFor="upin">
-              PIN {editing !== 'new' && '(bos birakilirsa degismez)'}
+              PIN {editing !== 'new' && '(boş birakilirsa degismez)'}
             </label>
             <input
               id="upin"
@@ -212,7 +213,7 @@ export function AdminUsers() {
             />
           </div>
           <div className="field">
-            <label htmlFor="urate">Saatlik ucret (TL)</label>
+            <label htmlFor="urate">Saatlik ücret (TL)</label>
             <DecimalInput
               id="urate"
               value={form.hourlyRate}

@@ -1,11 +1,12 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Inject } from '@nestjs/common';
-import { effectivePermissions, type DeviceType, type Role } from '@denoor/shared';
+import { effectivePermissions, loginRolesFor, type DeviceType, type Role } from '@denoor/shared';
 import { ENV } from '../config/env.module';
 import type { Env } from '../config/env';
 import { verifyPin } from '../common/crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { runAsSystem, runAsTenant } from '../prisma/tenant-context';
 import { SettingsService } from '../settings/settings.service';
 import { DevicesService } from '../devices/devices.service';
 
@@ -31,17 +32,45 @@ export class AuthService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** PIN ekraninda gosterilecek kullanici listesi (PIN bilgisi ICERMEZ) */
+  /**
+   * PIN ekraninin ihtiyaci olan her sey (PIN bilgisi ICERMEZ).
+   *
+   * Kullanici listesiyle birlikte CIHAZIN KIMLIGI de doner. Ayni adres bes
+   * ayri cihazda acildigi icin, giris ekrani hangi cihazda oldugunu
+   * soylemezse personel neye baktigini bilemiyor.
+   */
   async loginCandidates(deviceToken: string | undefined) {
-    await this.devices.resolveByToken(deviceToken);
-    return this.prisma.user.findMany({
-      where: { active: true },
-      orderBy: [{ role: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, role: true },
-    });
+    const device = await this.devices.resolveByToken(deviceToken);
+    const [outlet, users, tenant] = await Promise.all([
+      device.outletId
+        ? this.prisma.outlet.findUnique({
+            where: { id: device.outletId },
+            select: { name: true },
+          })
+        : Promise.resolve(null),
+      // Yalnizca O CIHAZA ait roller listelenir. Kafe kasasinda tek "Kafe"
+      // karti cikar; kasiyer her acilista 13 kisilik listeden kendini
+      // aramaz. Mutfak ve magazada kisi secilir, cunku stok hareketinin ve
+      // puantajin kime yazildigi onemlidir.
+      this.prisma.user.findMany({
+        where: { active: true, role: { in: [...loginRolesFor(device.type as DeviceType)] } },
+        orderBy: [{ role: 'asc' }, { name: 'asc' }],
+        select: { id: true, name: true, role: true },
+      }),
+      // Giris ekrani kafenin adini gosterir (DENOOR'da DENOOR)
+      runAsSystem(() =>
+        this.prisma.tenant.findUnique({ where: { id: device.tenantId }, select: { name: true } }),
+      ),
+    ]);
+
+    return {
+      device: { name: device.name, type: device.type, outlet: outlet?.name ?? null },
+      tenant: tenant ? { name: tenant.name } : null,
+      users,
+    };
   }
 
-  async login(deviceToken: string | undefined, userId: string, pin: string) {
+  async login(deviceToken: string | undefined, userId: string, pin: string, outletId?: string) {
     const device = await this.devices.resolveByToken(deviceToken);
     const key = `${device.id}:${userId}`;
     this.assertNotBlocked(key);
@@ -58,30 +87,78 @@ export class AuthService {
     }
 
     this.attempts.delete(key);
-    await this.prisma.device.update({
-      where: { id: device.id },
-      data: { lastSeenAt: new Date() },
-    });
+    const now = new Date();
+    await Promise.all([
+      this.prisma.device.update({ where: { id: device.id }, data: { lastSeenAt: now } }),
+      // Platform panelindeki "bu kafe calisiyor mu" gostergesi buradan beslenir.
+      runAsSystem(() =>
+        this.prisma.tenant.update({
+          where: { id: device.tenantId },
+          data: { lastSeenAt: now },
+        }),
+      ),
+    ]);
 
     const settings = await this.settings.get();
     const permissions = [
       ...effectivePermissions({
         role: user.role as Role,
         deviceType: device.type as DeviceType,
-        managerCanSeeFinance: settings.managerCanSeeFinance,
       }),
     ];
 
     return {
-      ...this.issueTokens(user.id, device.id),
+      ...this.issueTokens(user.id, device.id, device.tenantId),
       user: { id: user.id, name: user.name, role: user.role },
       device: { id: device.id, name: device.name, type: device.type },
+      outlet: await this.describeOutlet(device.outletId ?? outletId!),
+      tenant: await this.describeTenant(device.tenantId),
       permissions,
     };
   }
 
+  /** Cihazin bagli oldugu birim */
+  private async describeOutlet(outletId: string) {
+    const outlet = await runAsSystem(() =>
+      this.prisma.outlet.findUnique({
+        where: { id: outletId },
+        select: { id: true, name: true, kind: true },
+      }),
+    );
+    if (!outlet) throw new UnauthorizedException('Cihazin birimi bulunamadi');
+    return outlet;
+  }
+
+  /**
+   * Isletmenin abonelik durumu — arayuz bunu ust seritte gosterir.
+   * Odeme gecikince personel de gorsun ki sahibi haberdar olsun.
+   */
+  private async describeTenant(tenantId: string) {
+    const tenant = await runAsSystem(() =>
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          plan: true,
+          status: true,
+          trialEndsAt: true,
+          currentPeriodEnd: true,
+        },
+      }),
+    );
+    if (!tenant) throw new UnauthorizedException('Isletme bulunamadi');
+    return tenant;
+  }
+
   /** Acik oturumun ozeti — /auth/me ve login ayni bicimi doner */
   async describeSession(auth: {
+    tenantId: string;
+    outletId: string;
+    outletName: string;
+    outletKind: 'CAFE' | 'STORE';
     userId: string;
     userName: string;
     role: Role;
@@ -93,42 +170,52 @@ export class AuthService {
     return {
       user: { id: auth.userId, name: auth.userName, role: auth.role },
       device: { id: auth.deviceId, name: auth.deviceName, type: auth.deviceType },
+      outlet: { id: auth.outletId, name: auth.outletName, kind: auth.outletKind },
+      // Abonelik durumu her sayfa yenilemesinde tazelenir; odeme gecikince
+      // isletme bunu ekranin ustunde gorur.
+      tenant: await this.describeTenant(auth.tenantId),
       permissions: [
         ...effectivePermissions({
           role: auth.role,
           deviceType: auth.deviceType,
-          managerCanSeeFinance: settings.managerCanSeeFinance,
-        }),
+          }),
       ],
     };
   }
 
   async refresh(refreshToken: string) {
-    let payload: { sub: string; deviceId: string; type: string };
+    let payload: { sub: string; deviceId: string; tenantId?: string; type: string };
     try {
       payload = await this.jwt.verifyAsync(refreshToken);
     } catch {
       throw new UnauthorizedException('Oturum yenilenemedi, tekrar giris yapin');
     }
     if (payload.type !== 'refresh') throw new UnauthorizedException('Gecersiz yenileme anahtari');
+    if (!payload.tenantId) throw new UnauthorizedException('Oturum eski surumden kalma, tekrar giris yapin');
 
-    const [user, device] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: payload.sub } }),
-      this.prisma.device.findUnique({ where: { id: payload.deviceId } }),
-    ]);
+    // Yenileme baglami middleware'de kurulamaz (Authorization basligi yok),
+    // bu yuzden token'daki isletme burada acikca uygulanir.
+    const { user, device } = await runAsTenant(payload.tenantId, async () => {
+      const [foundUser, foundDevice] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: payload.sub } }),
+        this.prisma.device.findUnique({ where: { id: payload.deviceId } }),
+      ]);
+      return { user: foundUser, device: foundDevice };
+    });
+
     if (!user?.active || !device?.active) {
       throw new UnauthorizedException('Kullanici veya cihaz pasif durumda');
     }
-    return this.issueTokens(user.id, device.id);
+    return this.issueTokens(user.id, device.id, device.tenantId);
   }
 
-  private issueTokens(userId: string, deviceId: string) {
+  private issueTokens(userId: string, deviceId: string, tenantId: string) {
     const accessToken = this.jwt.sign(
-      { sub: userId, deviceId, type: 'access' },
+      { sub: userId, deviceId, tenantId, type: 'access' },
       { expiresIn: this.env.JWT_ACCESS_TTL },
     );
     const refreshToken = this.jwt.sign(
-      { sub: userId, deviceId, type: 'refresh' },
+      { sub: userId, deviceId, tenantId, type: 'refresh' },
       { expiresIn: this.env.JWT_REFRESH_TTL },
     );
     return { accessToken, refreshToken };

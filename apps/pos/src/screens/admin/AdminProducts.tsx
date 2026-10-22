@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { formatTRY, toKurus } from '@denoor/shared';
 import { useToast } from '../../app/providers';
 import { DecimalInput, decimalValue } from '../../components/DecimalInput';
-import { ImagePicker, Thumb } from '../../components/ImagePicker';
+import { ImagePicker } from '../../components/ImagePicker';
 import { Modal } from '../../components/Modal';
+import { ProductThumb } from '../../components/ProductThumb';
 import { ApiError, api } from '../../lib/api';
 import { formatQty, toInputText } from '../../lib/format';
 import type { Ingredient } from '../../lib/types';
@@ -12,6 +13,7 @@ import type { Ingredient } from '../../lib/types';
 interface ProductRow {
   id: string;
   name: string;
+  sku: string | null;
   price: number;
   vatRate: number;
   isKitchen: boolean;
@@ -49,6 +51,7 @@ const UNIT_LABEL: Record<Ingredient['unit'], string> = {
 const emptyForm = {
   id: '',
   name: '',
+  sku: '',
   categoryId: '',
   price: '',
   vatRate: '10',
@@ -66,6 +69,8 @@ export function AdminProducts() {
   const client = useQueryClient();
   const toast = useToast();
   const [search, setSearch] = useState('');
+  // Isletme sahibi gorseli eksik urunleri tek tek aramak zorunda kalmasin diye
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
   // null: kategori listesi goruluyor; dolu: o kategori (veya yeni) duzenleniyor
@@ -93,7 +98,7 @@ export function AdminProducts() {
   });
 
   const fail = (error: unknown) =>
-    toast.show(error instanceof ApiError ? error.message : 'Islem yapilamadi', 'error');
+    toast.show(error instanceof ApiError ? error.message : 'İşlem yapılamadı', 'error');
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['admin'] });
@@ -104,6 +109,7 @@ export function AdminProducts() {
     mutationFn: () => {
       const payload = {
         name: form!.name,
+        sku: form!.sku.trim() || null,
         categoryId: form!.categoryId,
         price: toKurus(decimalValue(form!.price)),
         vatRate: Number(form!.vatRate),
@@ -116,7 +122,7 @@ export function AdminProducts() {
     },
     onSuccess: () => {
       refresh();
-      toast.show('Urun kaydedildi', 'success');
+      toast.show('Ürün kaydedildi', 'success');
       setForm(null);
     },
     onError: fail,
@@ -127,7 +133,7 @@ export function AdminProducts() {
       api.patch(`/products/${product.id}`, { active: !product.active }),
     onSuccess: () => {
       refresh();
-      toast.show('Guncellendi', 'success');
+      toast.show('Güncellendi', 'success');
     },
     onError: fail,
   });
@@ -156,7 +162,7 @@ export function AdminProducts() {
       }),
     onSuccess: () => {
       refresh();
-      toast.show('Recete kaydedildi', 'success');
+      toast.show('Reçete kaydedildi', 'success');
       setRecipeFor(null);
     },
     onError: fail,
@@ -174,8 +180,13 @@ export function AdminProducts() {
     }
   };
 
-  const list = (products.data ?? []).filter((product) =>
-    product.name.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr')),
+  const missingImageCount = (products.data ?? []).filter((product) => !product.imageUrl).length;
+
+  const list = (products.data ?? []).filter(
+    (product) =>
+      (product.name.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr')) ||
+        Boolean(product.sku?.toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr')))) &&
+      (!onlyMissing || !product.imageUrl),
   );
 
   return (
@@ -189,6 +200,16 @@ export function AdminProducts() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        {missingImageCount > 0 && (
+          <button
+            type="button"
+            className={`chip${onlyMissing ? ' chip--active' : ''}`}
+            onClick={() => setOnlyMissing((value) => !value)}
+            title="Sadece fotografi olmayan urunleri goster"
+          >
+            📷 Gorseli eksik · {missingImageCount}
+          </button>
+        )}
         <button type="button" className="btn btn--ghost" onClick={() => setCategoryOpen(true)}>
           Kategoriler
         </button>
@@ -207,12 +228,12 @@ export function AdminProducts() {
         <thead>
           <tr>
             <th style={{ width: 56 }} />
-            <th>Urun</th>
+            <th>Ürün</th>
             <th>Kategori</th>
             <th className="num">Fiyat</th>
             <th className="num">KDV</th>
             <th>Mutfak</th>
-            <th>Recete</th>
+            <th>Reçete</th>
             <th>Durum</th>
             <th />
           </tr>
@@ -221,9 +242,16 @@ export function AdminProducts() {
           {list.map((product) => (
             <tr key={product.id} style={product.active ? undefined : { opacity: 0.5 }}>
               <td>
-                <Thumb url={product.imageUrl} fallback="☕" />
+                <ProductThumb name={product.name} imageUrl={product.imageUrl} />
               </td>
-              <td style={{ fontWeight: 600 }}>{product.name}</td>
+              <td style={{ fontWeight: 600 }}>
+                {product.name}
+                {product.sku && (
+                  <div style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)' }}>
+                    Kod: {product.sku}
+                  </div>
+                )}
+              </td>
               <td>{product.category.name}</td>
               <td className="num">{formatTRY(product.price)}</td>
               <td className="num">%{product.vatRate}</td>
@@ -246,6 +274,7 @@ export function AdminProducts() {
                     setForm({
                       id: product.id,
                       name: product.name,
+                      sku: product.sku ?? '',
                       categoryId: product.category.id,
                       price: toInputText(product.price / 100),
                       vatRate: String(product.vatRate),
@@ -254,7 +283,7 @@ export function AdminProducts() {
                     })
                   }
                 >
-                  Duzenle
+                  Düzenle
                 </button>
                 <button
                   type="button"
@@ -269,7 +298,7 @@ export function AdminProducts() {
           {list.length === 0 && (
             <tr>
               <td colSpan={9} style={{ color: 'var(--text-muted)' }}>
-                Urun bulunamadi
+                {onlyMissing ? 'Görseli eksik ürün kalmadı 🎉' : 'Ürün bulunamadı'}
               </td>
             </tr>
           )}
@@ -278,12 +307,12 @@ export function AdminProducts() {
 
       {form && (
         <Modal
-          title={form.id ? 'Urunu Duzenle' : 'Yeni Urun'}
+          title={form.id ? 'Ürünü Düzenle' : 'Yeni Ürün'}
           onClose={() => setForm(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setForm(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -308,13 +337,24 @@ export function AdminProducts() {
           />
 
           <div className="field">
-            <label htmlFor="pname">Urun adi</label>
+            <label htmlFor="pname">Ürün adı</label>
             <input
               id="pname"
               className="input"
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               autoFocus
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="psku">Ürün kodu (isteğe bağlı)</label>
+            <input
+              id="psku"
+              className="input"
+              value={form.sku}
+              onChange={(event) => setForm({ ...form, sku: event.target.value })}
+              placeholder="Örn. HP01 — mutfakta üretim girerken kullanılır"
             />
           </div>
 
@@ -326,7 +366,7 @@ export function AdminProducts() {
               value={form.categoryId}
               onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
             >
-              <option value="">Seciniz</option>
+              <option value="">Seçiniz</option>
               {(categories.data ?? []).map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -368,7 +408,7 @@ export function AdminProducts() {
               style={{ width: 20, height: 20 }}
             />
             <span>
-              Mutfaga iletilsin
+              Mutfağa iletilsin
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 Ambalajli su/soda gibi hazir urunlerde kapatin
               </div>
@@ -397,7 +437,7 @@ export function AdminProducts() {
           }
         >
           <p style={{ marginTop: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-            Kategori fotografi kasa ekranindaki sekmelerde gorunur.
+            Kategori fotoğrafı kasa ekranındaki sekmelerde görünür.
           </p>
 
           {(categories.data ?? []).map((category) => (
@@ -414,26 +454,26 @@ export function AdminProducts() {
                 })
               }
             >
-              <Thumb url={category.imageUrl} fallback="🗂" size={36} />
+              <ProductThumb name={category.name} imageUrl={category.imageUrl} size={36} />
               <span style={{ flex: 1, textAlign: 'left', fontWeight: 600 }}>{category.name}</span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Duzenle</span>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Düzenle</span>
             </button>
           ))}
 
           {(categories.data ?? []).length === 0 && (
-            <p style={{ color: 'var(--text-muted)' }}>Henuz kategori yok.</p>
+            <p style={{ color: 'var(--text-muted)' }}>Henüz kategori yok.</p>
           )}
         </Modal>
       )}
 
       {categoryForm && (
         <Modal
-          title={categoryForm.id ? 'Kategoriyi Duzenle' : 'Yeni Kategori'}
+          title={categoryForm.id ? 'Kategoriyi Düzenle' : 'Yeni Kategori'}
           onClose={() => setCategoryForm(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setCategoryForm(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -453,7 +493,7 @@ export function AdminProducts() {
           />
 
           <div className="field">
-            <label htmlFor="cname">Kategori adi</label>
+            <label htmlFor="cname">Kategori adı</label>
             <input
               id="cname"
               className="input"
@@ -467,12 +507,12 @@ export function AdminProducts() {
 
       {recipeFor && (
         <Modal
-          title={`${recipeFor.name} — Recete`}
+          title={`${recipeFor.name} — Reçete`}
           onClose={() => setRecipeFor(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setRecipeFor(null)}>
-                Vazgec
+                Vazgeç
               </button>
               <button
                 type="button"
@@ -486,8 +526,8 @@ export function AdminProducts() {
           }
         >
           <p style={{ marginTop: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-            Bu urun bir adet satildiginda mutfak stogundan dusecek malzemeler.
-            Ayarlarda "recete otomatik dussun" acik olmalidir.
+            Bu ürün bir adet satıldığında mutfak stoğundan düşecek malzemeler.
+            Ayarlarda "reçete otomatik düşsün" açık olmalıdır.
           </p>
 
           {recipeRows.map((row, index) => (
@@ -504,7 +544,7 @@ export function AdminProducts() {
                   )
                 }
               >
-                <option value="">Malzeme seciniz</option>
+                <option value="">Malzeme seçiniz</option>
                 {/* Demirbas (fincan/tabak) satista tukenmez, receteye girmez */}
                 {(ingredients.data ?? [])
                   .filter((ingredient) => ingredient.kind === 'CONSUMABLE')
@@ -547,7 +587,7 @@ export function AdminProducts() {
 
           {recipeRows.length > 0 && (
             <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 0 }}>
-              Ornek: 1 latte icin 0,016 kg kahve + 0,2 lt sut
+              Örnek: 1 latte için 0,016 kg kahve + 0,2 lt süt
             </p>
           )}
         </Modal>

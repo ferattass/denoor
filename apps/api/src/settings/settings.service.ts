@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { currentTenantId, requireTenantId } from '../prisma/tenant-context';
 
 /**
  * Isletme ayarlari (kafe adi, KDV oranlari, mudurun finans gorme izni,
@@ -13,9 +14,7 @@ export interface AppSettings {
   /** Fis altina basilacak notlar */
   receiptFooter: string[];
   /** Mudur kar/zarar ve maas bilgisini gorebilsin mi */
-  managerCanSeeFinance: boolean;
   /** Personel iskonto yapabilsin mi (varsayilan hayir) */
-  staffCanDiscount: boolean;
   /** Adisyona uygulanabilecek en yuksek iskonto yuzdesi */
   maxDiscountPercent: number;
   /** Recetesi olan urun satilinca mutfak stogu otomatik dussun mu */
@@ -35,8 +34,6 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   businessName: 'DENOOR',
   receiptFooter: ['Bizi tercih ettiginiz icin tesekkurler'],
-  managerCanSeeFinance: false,
-  staffCanDiscount: false,
   maxDiscountPercent: 50,
   autoDeductRecipes: false,
   cashDifferenceWarning: 5_000,
@@ -46,34 +43,46 @@ export const DEFAULT_SETTINGS: AppSettings = {
 @Injectable()
 export class SettingsService {
   private readonly logger = new Logger(SettingsService.name);
-  private cache: AppSettings | null = null;
+  /**
+   * Onbellek KAFE BASINA tutulur.
+   *
+   * Tek bir nesnede tutulsaydi sunucudaki ilk kafenin ayarlari (KDV orani,
+   * iskonto tavani, mudurun finans izni) butun kafelere sizardi.
+   */
+  private readonly cache = new Map<string, AppSettings>();
 
   constructor(private readonly prisma: PrismaService) {}
 
   async get(): Promise<AppSettings> {
-    if (this.cache) return this.cache;
+    const tenantId = requireTenantId();
+    const cached = this.cache.get(tenantId);
+    if (cached) return cached;
 
     const rows = await this.prisma.setting.findMany();
     const stored = Object.fromEntries(rows.map((row) => [row.key, row.value]));
-    this.cache = { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
-    return this.cache;
+    const settings: AppSettings = { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) };
+    this.cache.set(tenantId, settings);
+    return settings;
   }
 
   async update(patch: Partial<AppSettings>): Promise<AppSettings> {
+    const tenantId = requireTenantId();
     for (const [key, value] of Object.entries(patch)) {
       await this.prisma.setting.upsert({
-        where: { key },
+        where: { tenantId_key: { tenantId, key } },
         create: { key, value: value as never },
         update: { value: value as never },
       });
     }
-    this.cache = null;
-    this.logger.log(`Ayarlar guncellendi: ${Object.keys(patch).join(', ')}`);
+    this.cache.delete(tenantId);
+    this.logger.log(`Ayarlar guncellendi (${tenantId}): ${Object.keys(patch).join(', ')}`);
     return this.get();
   }
 
   /** Test ve seed sonrasi onbellegi bosaltmak icin */
   invalidate(): void {
-    this.cache = null;
+    const tenantId = currentTenantId();
+    if (tenantId) this.cache.delete(tenantId);
+    else this.cache.clear();
   }
 }

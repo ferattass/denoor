@@ -1,3 +1,5 @@
+import { formatTRY } from '@denoor/shared';
+
 /**
  * Sayi bicimleme ve okuma.
  *
@@ -33,4 +35,16 @@ export function formatQty(value: number | string, maxDigits = 3): string {
 /** Ondalik degeri girdi kutusunda gosterilecek metne cevirir */
 export function toInputText(value: number): string {
   return String(value).replace('.', ',');
+}
+
+/**
+ * Magaza urununun alis fiyati: bedenlerin hepsi ayniysa tek tutar, farkliysa
+ * aralik. Hic girilmemisse null — ekranda yazilmaz.
+ */
+export function alisYazisi(variants: Array<{ cost: number | null }>): string | null {
+  const costs = variants.map((variant) => variant.cost).filter((cost): cost is number => cost != null);
+  if (costs.length === 0) return null;
+  const enAz = Math.min(...costs);
+  const enCok = Math.max(...costs);
+  return enAz === enCok ? formatTRY(enAz) : `${formatTRY(enAz)} – ${formatTRY(enCok)}`;
 }

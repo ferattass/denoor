@@ -10,6 +10,22 @@
 import { PrismaClient } from '@prisma/client';
 
 const BASE = (process.argv[2] ?? 'http://localhost:5180').replace(/\/$/, '');
+
+/**
+ * Test hesaplari — prisma/seed.ts ile AYNI olmali.
+ *
+ * Daha once PIN'ler dosyanin icine dagilmisti; seed degisince duman testi
+ * "PIN hatali" diye durdu ve hata gercek bir arizaya benzedigi icin zaman
+ * kaybettirdi. Tek yerde durunca uyumsuzluk ilk bakista gorulur.
+ */
+const HESAP = {
+  /** Kafe kasasinin TEK hesabi — gun boyu acik kalir */
+  kafe: { userId: 'u-kafe', pin: '3333' },
+  /** Magaza tezgahi */
+  magaza: { userId: 'u-magaza', pin: '4444' },
+  /** Mutfak personeli — stok hareketi bu kisiye yazilir */
+  mutfak: { userId: 'u-mutfak1', pin: '5555' },
+};
 const prisma = new PrismaClient();
 
 const money = (kurus) =>
@@ -56,6 +72,16 @@ async function api(method, path, body) {
 async function main() {
   console.log(`\nDENOOR duman testi — ${BASE}\n`);
 
+  // Bu test VERI BOZAR: cihaz anahtarini sifirlar, acik vardiyayi kapatir,
+  // acik adisyonlari iptal eder. Gercek kasada asla calistirilmamali.
+  if (process.env.NODE_ENV === 'production' && process.env.SMOKE_FORCE !== '1') {
+    console.error(
+      'DURDURULDU: NODE_ENV=production. Bu test veriyi bozar. '
+        + 'Gercekten isteniyorsa SMOKE_FORCE=1 verin.',
+    );
+    process.exit(2);
+  }
+
   // Cihaz daha once eslestirilmisse anahtari bilmiyoruz; test icin sifirla.
   console.log('# Hazirlik');
   await prisma.device.update({
@@ -64,17 +90,42 @@ async function main() {
   });
   log('kafe kasasi eslestirmeye hazir');
 
+  // Onceki calistirmadan kalan acik adisyon testi sessizce bozar: POST /orders
+  // masada acik adisyon varsa YENISINI ACMAZ, mevcudu doner (dogru davranis).
+  // Test eski satirlarin uzerine ekleyince sabit beklentiler tutmaz ve her
+  // calistirmada sahte hata verir. Temiz sayfadan basla.
+  const stale = await prisma.order.updateMany({
+    where: { status: 'OPEN' },
+    data: { status: 'CANCELLED' },
+  });
+  await prisma.cafeTable.updateMany({
+    where: { status: { not: 'EMPTY' } },
+    data: { status: 'EMPTY' },
+  });
+  if (stale.count > 0) log(`${stale.count} acik adisyon iptal edildi (onceki calistirmadan)`);
+
   console.log('\n# Cihaz ve giris');
   const paired = await api('POST', '/devices/pair', { pairingCode: 'KAFE01' });
   deviceToken = paired.deviceToken;
   check('cihaz eslestirildi', Boolean(deviceToken), paired.device.name);
 
-  const users = await api('GET', '/auth/users');
-  check('kullanici listesi geldi', users.length >= 5, `${users.length} kullanici`);
+  const options = await api('GET', '/auth/users');
+  const users = options.users;
+  // Kasada TEK hesap gorunmeli: kasiyer her acilista listeden kendini aramaz.
+  check(
+    'kafe kasasinda tek hesap listelenir',
+    users.length === 1 && users[0].role === 'KAFE',
+    `${users.length} hesap — ${users.map((u) => u.name).join(', ')}`,
+  );
+  check(
+    'giris ekrani cihazi taniyor',
+    options.device?.type === 'CAFE_REGISTER',
+    `${options.device?.name} / ${options.device?.type}`,
+  );
 
-  const login = await api('POST', '/auth/login', { userId: 'u-kerem', pin: '2222' });
+  const login = await api('POST', '/auth/login', HESAP.kafe);
   accessToken = login.accessToken;
-  check('mudur girisi', login.user.role === 'MANAGER', login.user.name);
+  check('kafe girisi', login.user.role === 'KAFE', login.user.name);
 
   // Garson tabletinde odeme yetkisi OLMAMALI; kafe kasasinda olmali.
   check('kasada odeme yetkisi var', login.permissions.includes('payment.take'));
@@ -181,19 +232,23 @@ async function main() {
   check('fis toplami dogru', receipt.total === discounted.total, money(receipt.total));
 
   console.log('\n# Yetki kontrolu');
-  const staffLogin = await api('POST', '/auth/login', { userId: 'u-ahmet', pin: '3333' });
-  const staffToken = accessToken;
-  accessToken = staffLogin.accessToken;
-  check('personelde iskonto yetkisi yok', !staffLogin.permissions.includes('order.discount'));
+  // Kasada mudur yok: iskonto kasanin kendi isi. Kontrol yetkiyle degil
+  // TAVANLA saglanir — ayardaki yuzde asilirsa sunucu reddeder.
+  check('kasa iskonto yapabilir', login.permissions.includes('order.discount'));
   const order2 = await api('POST', '/orders', { tableId: plan[0].tables[1].id });
-  let forbidden = false;
+  await api('POST', `/orders/${order2.id}/discount`, { type: 'PERCENT', value: 10 });
+  check('tavanin altindaki iskonto gecti', true);
+
+  let tavanRed = false;
   try {
-    await api('POST', `/orders/${order2.id}/discount`, { type: 'PERCENT', value: 10 });
+    await api('POST', `/orders/${order2.id}/discount`, { type: 'PERCENT', value: 99 });
   } catch (error) {
-    forbidden = error.status === 403;
+    tavanRed = error.status === 403;
   }
-  check('personelin iskontosu sunucuda da engellendi', forbidden);
-  accessToken = staffToken;
+  check('tavani asan iskonto sunucuda engellendi', tavanRed);
+
+  // Kafe hesabi mutfak stogunu dusuremez: stok kime yazildigi onemli.
+  check('kasada mutfak stok yetkisi yok', !login.permissions.includes('kitchen.consume'));
   await api('POST', `/orders/${order2.id}/cancel`, { reason: 'Test temizligi' });
 
   console.log('\n# Magaza (ust kat)');
@@ -207,7 +262,7 @@ async function main() {
   const storePaired = await api('POST', '/devices/pair', { pairingCode: 'MAGAZA01' });
   deviceToken = storePaired.deviceToken;
   accessToken = null;
-  const storeLogin = await api('POST', '/auth/login', { userId: 'u-kerem', pin: '2222' });
+  const storeLogin = await api('POST', '/auth/login', HESAP.magaza);
   accessToken = storeLogin.accessToken;
   check('magaza kasasi acildi', storeLogin.device.type === 'STORE_REGISTER', storeLogin.device.name);
   check(
@@ -269,6 +324,10 @@ async function main() {
   check('mesai bitirildi', clockOut.status === 'CLOSED');
 
   console.log('\n# Gider ve raporlar');
+  // Gunluk rapor gun icindeki TUM giderleri toplar; ayni gun ikinci kez
+  // calistirilirsa onceki gider de icindedir. Bu yuzden mutlak tutara degil,
+  // bu testin ekledigi FARKA bakilir.
+  const beforeExpense = (await api('GET', '/reports/daily')).expenses;
   await api('POST', '/expenses', {
     category: 'Hal/Manav',
     description: 'Portakal',
@@ -277,10 +336,44 @@ async function main() {
   });
   const daily = await api('GET', '/reports/daily');
   check('gunluk ciro raporu', daily.revenue.total > 0, `kafe ${money(daily.revenue.cafe)} + magaza ${money(daily.revenue.store)}`);
-  check('gider rapora dustu', daily.expenses === 25_000, money(daily.expenses));
+  check(
+    'gider rapora dustu',
+    daily.expenses - beforeExpense === 25_000,
+    money(daily.expenses - beforeExpense),
+  );
 
   const topProducts = await api('GET', '/reports/top-products');
   check('en cok satanlar geldi', topProducts.length >= 1, topProducts[0]?.name ?? '-');
+
+  // --- REGRESYON: fisi kesilemeyen tahsilat kasaya girmemeli ---------------
+  // Yazarkasa hata verirse belge FAILED olur ve tahsilat gecersiz sayilir:
+  // adisyonun bakiyesi yeniden acilir, kasiyer tekrar tahsil eder. O halde
+  // kasa beklentisi de o parayi saymamali. Bir donem iki yer ayri liste
+  // kullandigi icin kasa gun sonunda o tutar kadar EKSIK cikiyordu.
+  console.log('');
+  console.log('# Basarisiz fis kasaya girmemeli');
+  const xBefore = await api('GET', '/shifts/x-report');
+  await prisma.fiscalDocument.update({
+    where: { id: payment.documentId },
+    data: { state: 'FAILED' },
+  });
+  const xFailed = await api('GET', '/shifts/x-report');
+  check(
+    'FAILED belge kasa beklentisinden dusuldu',
+    xBefore.totals.cashSales - xFailed.totals.cashSales === discounted.total,
+    `${money(xBefore.totals.cashSales)} -> ${money(xFailed.totals.cashSales)}`,
+  );
+  const dueAfterFail = await api('GET', `/payments/order/${order.id}/balance`);
+  check(
+    'bakiye hesabi da ayni sonucu veriyor',
+    dueAfterFail.due === discounted.total,
+    money(dueAfterFail.due),
+  );
+  // Belgeyi geri al ki gun sonu kontrolleri bozulmasin.
+  await prisma.fiscalDocument.update({
+    where: { id: payment.documentId },
+    data: { state: 'COMPLETED' },
+  });
 
   console.log('\n# Gun sonu');
   const xReport = await api('GET', '/shifts/x-report');

@@ -11,26 +11,47 @@ const consumeSchema = z.object({
   note: z.string().max(200).optional(),
 });
 
+const produceSchema = z.object({
+  productId: z.string().min(1),
+  quantity: z.number().positive('Adet sifirdan buyuk olmali').max(1000),
+  note: z.string().max(200).optional(),
+});
+
 const wasteSchema = z.object({
   ingredientId: z.string().min(1),
   quantity: z.number().positive(),
   reason: z.string().min(2, 'Fire sebebi yazilmali').max(200),
 });
 
+/**
+ * Mal kabul kalemi. Malzeme ya listeden secilir ya da tam burada tanimlanir:
+ * tedarikci listede olmayan bir sey birakinca (yeni bir surup gibi) mal
+ * kabul beklemesin, tanimi da bu ekran acsin.
+ */
+const receiveLineSchema = z
+  .object({
+    ingredientId: z.string().min(1).optional(),
+    newIngredient: z
+      .object({
+        name: z.string().min(2, 'Malzeme adi en az 2 karakter').max(80),
+        kind: z.enum(['CONSUMABLE', 'EQUIPMENT']).optional(),
+        unit: z.enum(['KG', 'G', 'L', 'ML', 'PCS', 'PACK']),
+        criticalQty: z.number().min(0).optional(),
+      })
+      .optional(),
+    quantity: z.number().positive(),
+    /** Birim maliyet kurus cinsinden */
+    unitCost: z.number().int().min(0),
+  })
+  .refine((line) => Boolean(line.ingredientId) || Boolean(line.newIngredient), {
+    message: 'Malzeme secilmeli ya da yeni malzeme tanimlanmali',
+  });
+
 const receiveSchema = z.object({
   supplier: z.string().min(2, 'Tedarikci adi yazilmali'),
   documentNo: z.string().max(50).optional(),
   note: z.string().max(200).optional(),
-  lines: z
-    .array(
-      z.object({
-        ingredientId: z.string().min(1),
-        quantity: z.number().positive(),
-        /** Birim maliyet kurus cinsinden */
-        unitCost: z.number().int().min(0),
-      }),
-    )
-    .min(1, 'En az bir kalem girilmeli'),
+  lines: z.array(receiveLineSchema).min(1, 'En az bir kalem girilmeli'),
 });
 
 const ingredientSchema = z.object({
@@ -63,36 +84,53 @@ const countSchema = z.object({
 export class InventoryController {
   constructor(private readonly inventory: InventoryService) {}
 
-  /** kind verilmezse sarf + demirbas birlikte doner */
+  /**
+   * Malzeme listesi. Miktarlar cihazin bulundugu birime aittir; yonetim
+   * ekrani `?outletId=` ile baska bir birime bakabilir.
+   */
   @Get()
-  list(@Query('kind') kind?: 'CONSUMABLE' | 'EQUIPMENT') {
-    return this.inventory.list(kind);
+  list(
+    @CurrentUser() auth: AuthContext,
+    @Query('kind') kind?: 'CONSUMABLE' | 'EQUIPMENT',
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.inventory.list(outletId ?? auth.outletId, kind);
   }
 
   /** Kritik seviyedeki malzemeler — mutfak ekraninin uyari seridi */
   @Get('critical')
-  critical() {
-    return this.inventory.critical();
+  critical(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
+    return this.inventory.critical(outletId ?? auth.outletId);
   }
 
   @Get('history')
-  history(@Query('ingredientId') ingredientId?: string, @Query('limit') limit?: string) {
-    return this.inventory.history(ingredientId, limit ? Number(limit) : 100);
+  history(
+    @Query('ingredientId') ingredientId?: string,
+    @Query('limit') limit?: string,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.inventory.history(ingredientId, limit ? Number(limit) : 100, outletId);
   }
 
   @Post('ingredients')
   @RequirePermission(Permission.PRODUCT_MANAGE)
-  createIngredient(@Body(zodBody(ingredientSchema)) body: z.infer<typeof ingredientSchema>) {
-    return this.inventory.createIngredient(body);
+  createIngredient(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(ingredientSchema)) body: z.infer<typeof ingredientSchema>,
+    @Query('outletId') outletId?: string,
+  ) {
+    return this.inventory.createIngredient(outletId ?? auth.outletId, body);
   }
 
   @Patch('ingredients/:id')
   @RequirePermission(Permission.PRODUCT_MANAGE)
   updateIngredient(
     @Param('id') id: string,
+    @CurrentUser() auth: AuthContext,
     @Body(zodBody(ingredientUpdateSchema)) body: z.infer<typeof ingredientUpdateSchema>,
+    @Query('outletId') outletId?: string,
   ) {
-    return this.inventory.updateIngredient(id, body);
+    return this.inventory.updateIngredient(outletId ?? auth.outletId, id, body);
   }
 
   @Post('consume')
@@ -102,6 +140,23 @@ export class InventoryController {
     @Body(zodBody(consumeSchema)) body: z.infer<typeof consumeSchema>,
   ) {
     return this.inventory.consume(auth, body);
+  }
+
+  /** Recetesi tanimli urunler — mutfak uretim ekrani */
+  @Get('producible')
+  @RequirePermission(Permission.KITCHEN_CONSUME)
+  producible() {
+    return this.inventory.producible();
+  }
+
+  /** Urun uretildi: recetedeki malzemeler stoktan duser */
+  @Post('produce')
+  @RequirePermission(Permission.KITCHEN_CONSUME)
+  produce(
+    @CurrentUser() auth: AuthContext,
+    @Body(zodBody(produceSchema)) body: z.infer<typeof produceSchema>,
+  ) {
+    return this.inventory.produce(auth, body);
   }
 
   @Post('waste')

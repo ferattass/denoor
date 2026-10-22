@@ -17,11 +17,11 @@ function lastLine(last: BackupRun | null, hasFile: boolean): { text: string; ton
   if (!last) {
     return hasFile
       ? { text: 'Diskteki en son yedek (sunucu o gunden beri yeniden baslamis)', tone: 'var(--text-muted)' }
-      : { text: 'Henuz yedek alinmadi', tone: 'var(--orange-dark)' };
+      : { text: 'Henüz yedek alınmadı', tone: 'var(--orange-dark)' };
   }
   if (!last.file) return { text: `Basarisiz: ${last.error ?? 'bilinmeyen hata'}`, tone: 'var(--red)' };
   if (last.error) return { text: last.error, tone: 'var(--orange-dark)' };
-  return { text: last.uploaded ? 'Buluta yuklendi' : 'Yalnizca yerel diskte', tone: 'var(--green-mid)' };
+  return { text: last.uploaded ? 'Buluta yüklendi' : 'Yalnızca yerel diskte', tone: 'var(--green-mid)' };
 }
 
 export function AdminBackup() {
@@ -40,13 +40,13 @@ export function AdminBackup() {
       void client.invalidateQueries({ queryKey: ['backup'] });
       toast.show(
         result.error
-          ? `Yedek alindi ama: ${result.error}`
-          : `Yedek alindi: ${megabytes(result.bytes)}${result.uploaded ? ' (buluta yuklendi)' : ''}`,
+          ? `Yedek alındı ama: ${result.error}`
+          : `Yedek alındı: ${megabytes(result.bytes)}${result.uploaded ? ' (buluta yüklendi)' : ''}`,
         result.error ? 'warn' : 'success',
       );
     },
     onError: (error) =>
-      toast.show(error instanceof ApiError ? error.message : 'Yedek alinamadi', 'error'),
+      toast.show(error instanceof ApiError ? error.message : 'Yedek alınamadı', 'error'),
   });
 
   const data = status.data;
@@ -59,7 +59,7 @@ export function AdminBackup() {
         <h1>Yedek</h1>
         {data && (
           <span className={`badge ${data.enabled ? 'badge--navy' : 'badge--danger'}`}>
-            {data.enabled ? 'Gece yedegi acik' : 'Gece yedegi KAPALI'}
+            {data.enabled ? 'Gece yedeği açık' : 'Gece yedeği KAPALI'}
           </span>
         )}
         <button
@@ -69,7 +69,7 @@ export function AdminBackup() {
           disabled={run.isPending || data?.running}
           onClick={() => run.mutate()}
         >
-          {run.isPending || data?.running ? 'Aliniyor...' : 'Simdi yedek al'}
+          {run.isPending || data?.running ? 'Aliniyor...' : 'Şimdi yedek al'}
         </button>
       </div>
 
@@ -84,7 +84,7 @@ export function AdminBackup() {
         <div className="stat">
           <div className="stat__label">Sonraki</div>
           <div className="stat__value" style={{ fontSize: 20 }}>
-            {data?.nextRun ? new Date(data.nextRun).toLocaleString('tr-TR') : 'planli degil'}
+            {data?.nextRun ? new Date(data.nextRun).toLocaleString('tr-TR') : 'planlı değil'}
           </div>
           <div className="stat__hint">
             {data?.cron} ({data?.timezone})
@@ -95,7 +95,7 @@ export function AdminBackup() {
           <div className="stat__value" style={{ fontSize: 20 }}>
             {data?.cloud ? data.cloud.bucket : 'yok'}
           </div>
-          <div className="stat__hint">{data?.cloud?.endpoint ?? 'Yalnizca yerel disk — mini PC bozulursa veri gider'}</div>
+          <div className="stat__hint">{data?.cloud?.endpoint ?? 'Yalnızca yerel disk — mini PC bozulursa veri gider'}</div>
         </div>
         <div className="stat">
           <div className="stat__label">Saklanan</div>
@@ -106,13 +106,13 @@ export function AdminBackup() {
 
       {data && !data.cloud && (
         <div className="card card__body" style={{ marginBottom: 18, borderColor: 'var(--orange)' }}>
-          Bulut hedefi tanimli degil. Yangin, hirsizlik veya disk arizasinda yedek de gider —
-          <code className="mono"> .env</code> icindeki <code className="mono">BACKUP_S3_*</code> alanlarini doldurun.
+          Bulut hedefi tanımlı değil. Yangın, hırsızlık veya disk arızasında yedek de gider —
+          <code className="mono"> .env</code> icindeki <code className="mono">BACKUP_S3_*</code> alanlarını doldurun.
         </div>
       )}
 
       <div className="card card__body">
-        <p className="section-title">Yedek dosyalari</p>
+        <p className="section-title">Yedek dosyaları</p>
         <table className="table">
           <thead>
             <tr>
@@ -132,16 +132,16 @@ export function AdminBackup() {
             {(data?.files ?? []).length === 0 && (
               <tr>
                 <td colSpan={3} style={{ color: 'var(--text-muted)' }}>
-                  Henuz yedek yok
+                  Henüz yedek yok
                 </td>
               </tr>
             )}
           </tbody>
         </table>
         <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 0 }}>
-          Yedekler <code className="mono">{data?.directory}</code> altinda sifreli durur. Geri yuklemek icin
-          sunucuda: <code className="mono">npm run backup:restore -- &lt;dosya&gt; --yes</code>. Sifreleme
-          parolasi kaybolursa yedekler acilamaz.
+          Yedekler <code className="mono">{data?.directory}</code> altında şifreli durur. Geri yüklemek için
+          sunucuda: <code className="mono">npm run backup:restore -- &lt;dosya&gt; --yes</code>. Şifreleme
+          parolası kaybolursa yedekler açılamaz.
         </p>
       </div>
     </div>

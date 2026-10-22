@@ -39,7 +39,7 @@ export function KitchenScreen() {
       {tickets.length === 0 && (
         <div className="empty">
           <div className="empty__icon">🍳</div>
-          Bekleyen siparis yok
+          Bekleyen sipariş yok
         </div>
       )}
 
@@ -70,7 +70,7 @@ export function KitchenScreen() {
                   setStatus.mutate({ orderId: ticket.orderId, lineId: ticket.id, status: 'READY' })
                 }
               >
-                Hazir
+                Hazır
               </button>
             ) : (
               <button

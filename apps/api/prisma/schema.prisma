@@ -6,6 +6,11 @@
 //  * Satis kayitlarina urun adi/fiyati KOPYALANIR (snapshot). Urun fiyati sonra
 //    degisince gecmis fisler degismemeli.
 //  * Silme yok; iptal/pasif vardir. Mali kayit geriye donuk degistirilemez.
+//  * tenantId = kaydin ait oldugu isletme (kafe). Varsayilani "" olmasinin
+//    sebebi kolaycilik degil: degeri sorgu katmani (tenant.extension.ts)
+//    otomatik doldurur, boylece 30+ tabloda elle yazilip bir yerde
+//    unutulmaz. Doldurulamadigi durumda "" yabanci anahtari ihlal eder ve
+//    veritabani kaydi REDDEDER — yanlis kafeye yazilmaktansa hata verir.
 
 generator client {
   provider = "prisma-client-js"
@@ -16,50 +21,454 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---------------------------------------------------------------- kullanicilar
+// ------------------------------------------------------------------- platform
+//
+// Bir Tenant = bir isletme (kafe). Butun isletme verisi tenantId ile ayrilir;
+// hicbir sorgu tenant sinirini asamaz (bkz. prisma.tenant-guard.ts).
+// PlatformUser ise DENOOR'u satan ekiptir — isletme verisine degil, isletme
+// LISTESINE bakar.
 
-enum Role {
-  ADMIN
-  MANAGER
-  STAFF
+enum TenantPlan {
+  TRIAL
+  BASIC
+  PRO
+  ENTERPRISE
 }
 
-model User {
-  id        String   @id @default(cuid())
+enum TenantStatus {
+  /// Deneme surumu — trialEndsAt gelince PAST_DUE olur
+  TRIAL
+  /// Odemesi guncel, her sey acik
+  ACTIVE
+  /// Odeme gecikti; graceDays boyunca calisir, ekranda uyari cikar
+  PAST_DUE
+  /// Kilitli — satis yapilamaz, yalnizca gecmis rapor okunur
+  SUSPENDED
+  /// Abonelik bitti, musteri ayrildi
+  CANCELLED
+}
+
+model Tenant {
+  id        String  @id @default(cuid())
+  /// Kisa ad: "denoor-merkez". Cihaz eslestirme ve URL'de kullanilir.
+  slug      String  @unique
   name      String
-  /// Giris PIN'inin scrypt ozeti — PIN duz metin olarak ASLA saklanmaz
-  pinHash   String
-  pinSalt   String
-  role      Role     @default(STAFF)
+  legalName String?
+  taxNumber String?
   phone     String?
-  active    Boolean  @default(true)
-  /// Saatlik ucret (kurus) — puantajdan maliyet hesabi icin
-  hourlyRate Int?
-  /// Aylik maas (kurus) — yalnizca STAFF_SALARY_VIEW yetkisiyle gorunur
-  monthlySalary Int?
+  email     String?
+  city      String?
+  address   String?
+  logoUrl   String?
+  timezone  String  @default("Europe/Istanbul")
+  currency  String  @default("TRY")
+
+  // --- abonelik
+  plan               TenantPlan   @default(TRIAL)
+  status             TenantStatus @default(TRIAL)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  /// Aylik ucret (kurus)
+  monthlyFee         Int          @default(0)
+  /// Baglanabilecek cihaz sayisi (0 = sinirsiz)
+  deviceLimit        Int          @default(0)
+  /// Odeme geciktikten kac gun sonra kilitlenir
+  graceDays          Int          @default(7)
+
+  // --- canlilik: platform panelinde "bu kafe calisiyor mu"
+  lastSeenAt    DateTime?
+  activatedAt   DateTime?
+  suspendedAt   DateTime?
+  suspendReason String?
+
+  notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  ordersOpened   Order[]        @relation("orderOpenedBy")
-  ordersClosed   Order[]        @relation("orderClosedBy")
-  orderLines     OrderLine[]
-  payments       Payment[]
-  fiscalDocuments FiscalDocument[]
-  shiftsOpened   Shift[]        @relation("shiftOpenedBy")
-  shiftsClosed   Shift[]        @relation("shiftClosedBy")
-  cashMovements  CashMovement[]
-  stockMoves     StockMove[]
-  goodsReceipts  GoodsReceipt[]
-  storeSales     StoreSale[]
-  storeReturns   StoreReturn[]
-  storeMoves     StoreStockMove[]
-  attendances    Attendance[]   @relation("attendanceUser")
-  approvals      Attendance[]   @relation("attendanceApprover")
-  expenses       Expense[]
-  auditLogs      AuditLog[]
-  stockCounts    StockCount[]
+  // --- coklu sube hiyerarsisi
+  parentId String?
+  isGroup  Boolean  @default(false)
+  parent   Tenant?  @relation("TenantHierarchy", fields: [parentId], references: [id])
+  branches Tenant[] @relation("TenantHierarchy")
+
+  settings           Setting[]
+  metrics            TenantMetricDaily[]
+  subscriptionEvents SubscriptionEvent[]
+  integrations       Integration[]
+
+  users             User[]
+  devices           Device[]
+  categories        Category[]
+  products          Product[]
+  recipeItems       RecipeItem[]
+  areas             Area[]
+  tables            CafeTable[]
+  orders            Order[]
+  orderLines        OrderLine[]
+  fiscalDocuments   FiscalDocument[]
+  payments          Payment[]
+  refunds           Refund[]
+  shifts            Shift[]
+  cashMovements     CashMovement[]
+  zReports          ZReport[]
+  ingredients       Ingredient[]
+  stockMoves        StockMove[]
+  goodsReceipts     GoodsReceipt[]
+  goodsReceiptLines GoodsReceiptLine[]
+  stockCounts       StockCount[]
+  stockCountLines   StockCountLine[]
+  storeProducts     StoreProduct[]
+  storeVariants     StoreVariant[]
+  storeSales        StoreSale[]
+  storeSaleLines    StoreSaleLine[]
+  storeReturns      StoreReturn[]
+  storeReturnLines  StoreReturnLine[]
+  storeStockMoves   StoreStockMove[]
+  attendances       Attendance[]
+  expenses          Expense[]
+  auditLogs         AuditLog[]
+  outlets           Outlet[]
+  outletUsers       OutletUser[]
+  ingredientStocks  IngredientStock[]
+  variantStocks     VariantStock[]
+  customerAccounts  CustomerAccount[]
+  accountEntries    AccountEntry[]
+  pushSubscriptions PushSubscription[]
+  pavoTerminals     PavoTerminal[]
+
+  @@index([status, plan])
+  @@index([currentPeriodEnd])
+}
+
+enum PlatformRole {
+  /// Her sey: isletme acma, kilitleme, fiyat degistirme
+  OWNER
+  /// Destek: bakar, kilit acamaz, fiyat degistiremez
+  SUPPORT
+  /// Muhasebe: abonelik ve odeme yonetir
+  BILLING
+}
+
+/// DENOOR'u satan ekip. Isletme (Tenant) kullanicilarindan tamamen ayridir;
+/// PIN degil e-posta + parola ile girer.
+model PlatformUser {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  passwordSalt String
+  role         PlatformRole @default(SUPPORT)
+  active       Boolean      @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  subscriptionEvents SubscriptionEvent[]
+  auditLogs          PlatformAuditLog[]
+
+  @@index([active])
+}
+
+enum SubscriptionEventType {
+  CREATED
+  TRIAL_STARTED
+  ACTIVATED
+  RENEWED
+  PAYMENT_RECEIVED
+  PAYMENT_MISSED
+  PLAN_CHANGED
+  SUSPENDED
+  RESUMED
+  CANCELLED
+  NOTE
+}
+
+/// Abonelik gecmisi — "bu kafe ne zaman ne odedi, ne zaman kilitlendi".
+/// Silinmez; para konusunda geriye donuk duzeltme yapilmaz.
+model SubscriptionEvent {
+  id          String                @id @default(cuid())
+  tenantId    String
+  type        SubscriptionEventType
+  /// Tahsil edilen tutar (kurus) — yalnizca odeme kayitlarinda dolu
+  amount      Int?
+  plan        TenantPlan?
+  periodStart DateTime?
+  periodEnd   DateTime?
+  note        String?
+  createdById String?
+  createdAt   DateTime              @default(now())
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy PlatformUser? @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([type, createdAt])
+}
+
+/// Gunluk onceden hesaplanmis ozet. 100 kafenin panelini canli sorguyla cizmek
+/// mumkun degil; gece isleyen is bu tabloyu doldurur, panel buradan okur.
+model TenantMetricDaily {
+  id       String   @id @default(cuid())
+  tenantId String
+  day      DateTime @db.Date
+
+  cafeRevenue  Int @default(0)
+  storeRevenue Int @default(0)
+  revenue      Int @default(0)
+  expenses     Int @default(0)
+  materialCost Int @default(0)
+  profit       Int @default(0)
+
+  orderCount     Int @default(0)
+  storeSaleCount Int @default(0)
+  guestCount     Int @default(0)
+  /// Ortalama adisyon tutari (kurus)
+  avgTicket      Int @default(0)
+
+  discountTotal Int @default(0)
+  treatTotal    Int @default(0)
+  voidTotal     Int @default(0)
+  refundTotal   Int @default(0)
+  /// Gun sonu kasa farki toplami (eksi ise acik)
+  cashDiff      Int @default(0)
+
+  laborMinutes Int @default(0)
+  laborCost    Int @default(0)
+
+  activeDeviceCount Int      @default(0)
+  computedAt        DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, day])
+  @@index([day])
+}
+
+/// Platform tarafinda kim neyi degistirdi (kilit acma, plan degisikligi).
+/// Isletme icindeki AuditLog'dan ayridir.
+model PlatformAuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  tenantId  String?
+  action    String
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user PlatformUser? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+  @@index([tenantId, createdAt])
+}
+
+// --------------------------------------------------------------------- birim
+//
+// Bir isletmenin BIRDEN COK satis noktasi olabilir: alt katta kafe, ust katta
+// magaza, baska bir AVM'de ikinci magaza... Her biri bir Outlet'tir.
+//
+// Ne birime bagli: cihaz, kasa/vardiya, satis, masa, STOK.
+// Ne isletme geneli: menu, urun tanimi, personel, ayarlar.
+//
+// Boylece "Latte" bir kez tanimlanir ama her birimin kendi stogu ve kendi
+// gun sonu vardir; iki magazanin sutu birbirine karismaz.
+
+model Outlet {
+  id        String       @id @default(cuid())
+  tenantId  String       @default("")
+  name      String
+  /// Kafe mi (masali servis, mutfak, recete) yoksa magaza mi (barkodlu perakende)
+  kind      SalesChannel
+  /// Fis ustunde ve raporlarda gorunen kisa kod: "MERKEZ", "AVM1"
+  code      String?
+  address   String?
+  phone     String?
+  active    Boolean      @default(true)
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  devices           Device[]
+  orders            Order[]
+  orderLines        OrderLine[]
+  storeSales        StoreSale[]
+  storeSaleLines    StoreSaleLine[]
+  storeReturns      StoreReturn[]
+  storeReturnLines  StoreReturnLine[]
+  shifts            Shift[]
+  cashMovements     CashMovement[]
+  zReports          ZReport[]
+  areas             Area[]
+  tables            CafeTable[]
+  fiscalDocuments   FiscalDocument[]
+  payments          Payment[]
+  refunds           Refund[]
+  stockMoves        StockMove[]
+  storeStockMoves   StoreStockMove[]
+  goodsReceipts     GoodsReceipt[]
+  goodsReceiptLines GoodsReceiptLine[]
+  stockCounts       StockCount[]
+  stockCountLines   StockCountLine[]
+  expenses          Expense[]
+  attendances       Attendance[]
+  ingredientStocks  IngredientStock[]
+  variantStocks     VariantStock[]
+  userAssignments   OutletUser[]
+  accountEntries    AccountEntry[]
+  pavoTerminals     PavoTerminal[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, active, sortOrder])
+}
+
+/// Personelin hangi birimlerde calisabildigi. Kayit yoksa personel butun
+/// birimlerde calisabilir (kucuk isletmede kimse atama yapmak zorunda kalmasin).
+model OutletUser {
+  id       String @id @default(cuid())
+  tenantId String @default("")
+  outletId String
+  userId   String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+/// Bir malzemenin BIR BIRIMDEKI stogu.
+/// Malzemenin kendisi (ad, birim, maliyet) isletme genelinde tek kayittir;
+/// miktar birime gore degisir.
+model IngredientStock {
+  id           String   @id @default(cuid())
+  tenantId     String   @default("")
+  outletId     String
+  ingredientId String
+  currentQty   Decimal  @default(0) @db.Decimal(12, 3)
+  criticalQty  Decimal  @default(0) @db.Decimal(12, 3)
+  updatedAt    DateTime @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet     Outlet     @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, ingredientId])
+  @@index([tenantId])
+  @@index([outletId])
+}
+
+/// Bir magaza varyantinin BIR BIRIMDEKI stogu.
+/// Barkod/beden/renk tanimi isletme genelinde tektir; adet birime gore degisir.
+model VariantStock {
+  id            String   @id @default(cuid())
+  tenantId      String   @default("")
+  outletId      String
+  variantId     String
+  stock         Int      @default(0)
+  criticalStock Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet  Outlet       @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  variant StoreVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, variantId])
+  @@index([tenantId])
+  @@index([outletId, stock])
+}
+
+// ------------------------------------------------------------------ cevrimdisi
+//
+// Kafenin interneti kesildiginde kasa calismaya devam eder: islem cihazda
+// kuyruga yazilir, baglanti gelince sunucuya gonderilir.
+//
+// Kuyruk tekrar gonderim yapabilir (cevap gelmeden kopan baglanti, kullanicinin
+// iki kez basmasi, cihazin yeniden baslamasi). Bu yuzden her yazma isleminin
+// bir istemci referansi vardir ve sunucu AYNI referansi ikinci kez isletmez:
+// kayitli cevabi geri doner. Boylece ayni satis iki kez yazilmaz.
+
+model ClientRequest {
+  id        String   @id @default(cuid())
+  tenantId  String   @default("")
+  outletId  String?
+  /// Cihazin urettigi benzersiz islem numarasi
+  clientRef String
+  /// Hangi uc noktaya gonderildigi — ayni referans baska uca gidemez
+  route     String
+  /// Sunucunun ilk seferde dondugu cevap; tekrarlarda aynen geri verilir
+  response  Json?
+  status    Int      @default(200)
+  deviceId  String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, clientRef])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------- kullanicilar
+
+/// Roller istasyona gore ayrilir, kidem basamagina gore degil.
+/// Kafede "mudur/personel" ayrimi yoktur; kasada kim varsa kasanin isini yapar.
+enum Role {
+  /// Isletme sahibi — her seyi gorur, uzaktan baglanir
+  SAHIP
+  /// Kafe kasasi — tek hesap, vardiya boyunca acik
+  KAFE
+  /// Magaza personeli
+  MAGAZA
+  /// Mutfak personeli
+  MUTFAK
+}
+
+model User {
+  id            String   @id @default(cuid())
+  tenantId      String   @default("")
+  name          String
+  /// Giris PIN'inin scrypt ozeti — PIN duz metin olarak ASLA saklanmaz
+  pinHash       String
+  pinSalt       String
+  role          Role     @default(KAFE)
+  phone         String?
+  active        Boolean  @default(true)
+  /// Saatlik ucret (kurus) — puantajdan maliyet hesabi icin
+  hourlyRate    Int?
+  /// Aylik maas (kurus) — yalnizca STAFF_SALARY_VIEW yetkisiyle gorunur
+  monthlySalary Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  ordersOpened      Order[]            @relation("orderOpenedBy")
+  ordersClosed      Order[]            @relation("orderClosedBy")
+  orderLines        OrderLine[]
+  payments          Payment[]
+  fiscalDocuments   FiscalDocument[]
+  shiftsOpened      Shift[]            @relation("shiftOpenedBy")
+  shiftsClosed      Shift[]            @relation("shiftClosedBy")
+  cashMovements     CashMovement[]
+  stockMoves        StockMove[]
+  goodsReceipts     GoodsReceipt[]
+  storeSales        StoreSale[]
+  storeReturns      StoreReturn[]
+  storeMoves        StoreStockMove[]
+  attendances       Attendance[]       @relation("attendanceUser")
+  approvals         Attendance[]       @relation("attendanceApprover")
+  expenses          Expense[]
+  auditLogs         AuditLog[]
+  stockCounts       StockCount[]
+  accountEntries    AccountEntry[]
+  pushSubscriptions PushSubscription[]
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outletUsers OutletUser[]
 
   @@index([active, role])
+  @@index([tenantId])
 }
 
 // ---------------------------------------------------------------------- cihaz
@@ -78,45 +487,94 @@ enum SalesChannel {
 }
 
 model Device {
-  id         String     @id @default(cuid())
-  name       String
-  type       DeviceType
-  /// Cihazi sisteme baglarken bir kez kullanilan eslestirme kodu
-  pairingCode String?   @unique
+  id              String     @id @default(cuid())
+  tenantId        String     @default("")
+  outletId        String?
+  name            String
+  type            DeviceType
+  /// Cihazi sisteme baglarken kullanilan eslestirme kodu
+  pairingCode     String?    @unique
+  /// Kodun kac cihaz daha baglayabilecegi. Yonetim belirler; kod bir kerede
+  /// yanmasin diye vardir. Sifira inince kod duser, panelden yenisi alinir.
+  pairingUsesLeft Int        @default(10)
+  /// Ayni kodla acilan cihazlarda kodun sahibi olan cihaz kaydi
+  pairedFromId    String?
   /// Cihaza verilen kalici anahtarin ozeti
-  tokenHash  String?    @unique
-  active     Boolean    @default(true)
-  lastSeenAt DateTime?
+  tokenHash       String?    @unique
+  active          Boolean    @default(true)
+  lastSeenAt      DateTime?
   /// Bu cihaza bagli yazarkasa ayari (surucu, ip, port). Bkz. packages/okc
-  okcConfig  Json?
+  okcConfig       Json?
   /// Bu cihaza bagli fis/mutfak yazicisi ayari
-  printerConfig Json?
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  printerConfig   Json?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
-  shifts    Shift[]
-  payments  Payment[]
+  shifts          Shift[]
+  payments        Payment[]
   fiscalDocuments FiscalDocument[]
-  orders    Order[]
-  storeSales StoreSale[]
-  auditLogs AuditLog[]
-  stockMoves StockMove[]
+  orders          Order[]
+  storeSales      StoreSale[]
+  auditLogs       AuditLog[]
+  stockMoves      StockMove[]
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet? @relation(fields: [outletId], references: [id], onDelete: Cascade)
 
   @@index([type, active])
+  @@index([tenantId])
+  @@index([outletId])
+}
+
+/// Pavo (OverPay) Android POS — birimin mali fis cihazi.
+///
+/// Cihaz kafenin agina degil Pavo bulutuna baglidir; sunucu satisi buluta
+/// birakir, cihaz oradan alir. Bu yuzden adres yerine isyeri kimligi ve seri
+/// no tutulur. Birimde aktif ve eslesmis bir kayit varsa o birimin fisleri
+/// Pavo'ya gider (bkz. okc/pavo-terminals.service.ts).
+model PavoTerminal {
+  id                String    @id @default(cuid())
+  tenantId          String    @default("")
+  outletId          String
+  /// Ekranda gorunen ad: "Kasa Pavo"
+  label             String
+  /// Kafenin Pavo'daki isyeri kimligi
+  merchantUid       String
+  serialNo          String    @unique
+  /// Cihaza ozel anahtar — SIFRELI (PAVO_SECRET_KEY). Duz metin asla yazilmaz.
+  terminalApiKeyEnc String?
+  pairingId         Int?
+  pairingCode       String?
+  pairedAt          DateTime?
+  active            Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId, active])
 }
 
 // --------------------------------------------------------------------- ayarlar
 
 model Setting {
-  key       String   @id
+  tenantId  String   @default("")
+  key       String
   value     Json
   updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
 }
 
 // ------------------------------------------------------------------ kafe: menu
 
 model Category {
   id        String       @id @default(cuid())
+  tenantId  String       @default("")
   name      String
   channel   SalesChannel @default(CAFE)
   sortOrder Int          @default(0)
@@ -127,11 +585,15 @@ model Category {
   products      Product[]
   storeProducts StoreProduct[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@index([channel, active, sortOrder])
+  @@index([tenantId])
 }
 
 model Product {
   id         String   @id @default(cuid())
+  tenantId   String   @default("")
   categoryId String
   name       String
   /// KDV DAHIL satis fiyati (kurus)
@@ -152,12 +614,16 @@ model Product {
   orderLines OrderLine[]
   recipe     RecipeItem[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@index([categoryId, active, sortOrder])
+  @@index([tenantId])
 }
 
 /// Recete: bir urun satildiginda mutfak stogundan otomatik dusulecek malzemeler
 model RecipeItem {
   id           String  @id @default(cuid())
+  tenantId     String  @default("")
   productId    String
   ingredientId String
   /// Bir adet urun icin harcanan miktar (malzemenin kendi biriminde)
@@ -166,7 +632,10 @@ model RecipeItem {
   product    Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   ingredient Ingredient @relation(fields: [ingredientId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@unique([productId, ingredientId])
+  @@index([tenantId])
 }
 
 // ------------------------------------------------------------- kafe: masa plani
@@ -179,29 +648,46 @@ enum TableStatus {
 
 model Area {
   id        String  @id @default(cuid())
+  tenantId  String  @default("")
+  outletId  String
   name      String
   sortOrder Int     @default(0)
   active    Boolean @default(true)
 
   tables CafeTable[]
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model CafeTable {
-  id     String      @id @default(cuid())
-  areaId String
-  name   String
-  seats  Int         @default(4)
-  status TableStatus @default(EMPTY)
+  id       String      @id @default(cuid())
+  tenantId String      @default("")
+  outletId String
+  areaId   String
+  name     String
+  seats    Int         @default(4)
+  status   TableStatus @default(EMPTY)
   /// Masa planindaki konum (yuzde) — surukle-birak duzen icin
-  posX   Int         @default(0)
-  posY   Int         @default(0)
-  active Boolean     @default(true)
+  posX     Int         @default(0)
+  posY     Int         @default(0)
+  active   Boolean     @default(true)
 
   area   Area    @relation(fields: [areaId], references: [id])
   orders Order[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@unique([areaId, name])
   @@index([status])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // --------------------------------------------------------------- kafe: adisyon
@@ -226,80 +712,95 @@ enum DiscountType {
 }
 
 model Order {
-  id        String      @id @default(cuid())
+  id         String       @id @default(cuid())
+  tenantId   String       @default("")
+  outletId   String
   /// Adisyon numarasi: AD-260810-001 (gun + gunluk sira)
-  code      String      @unique
-  tableId   String?
-  status    OrderStatus @default(OPEN)
-  channel   SalesChannel @default(CAFE)
+  code       String
+  tableId    String?
+  status     OrderStatus  @default(OPEN)
+  channel    SalesChannel @default(CAFE)
   /// Paket servis / gel-al icin masa bos birakilir
-  takeaway  Boolean     @default(false)
-  guestCount Int        @default(1)
-  note      String?
+  takeaway   Boolean      @default(false)
+  guestCount Int          @default(1)
+  note       String?
 
-  discountType  DiscountType?
-  discountValue Int?
+  discountType   DiscountType?
+  discountValue  Int?
   discountReason String?
 
+  /// Cari hesap secildiyse: hesabin iskontosu uygulanir, "Cari" ile odenebilir
+  accountId String?
+
   /// Hesaplanan toplamlar (kurus) — packages/shared/pricing ile uretilir
-  subtotal      Int @default(0)
-  lineDiscountTotal Int @default(0)
-  orderDiscountTotal Int @default(0)
-  treatTotal    Int @default(0)
-  netTotal      Int @default(0)
-  vatTotal      Int @default(0)
-  total         Int @default(0)
+  subtotal           Int   @default(0)
+  lineDiscountTotal  Int   @default(0)
+  orderDiscountTotal Int   @default(0)
+  treatTotal         Int   @default(0)
+  netTotal           Int   @default(0)
+  vatTotal           Int   @default(0)
+  total              Int   @default(0)
   /// Oran bazli KDV kirilimi (fis ve Z raporu icin)
-  vatBreakdown  Json?
+  vatBreakdown       Json?
 
   openedById String
   closedById String?
   deviceId   String?
   shiftId    String?
 
-  openedAt  DateTime  @default(now())
-  closedAt  DateTime?
+  openedAt        DateTime  @default(now())
+  closedAt        DateTime?
   billRequestedAt DateTime?
-  cancelledAt DateTime?
-  cancelReason String?
+  cancelledAt     DateTime?
+  cancelReason    String?
 
   /// Eszamanli duzenlemede cakismayi yakalamak icin (iPad + kasa ayni masada)
-  version   Int       @default(0)
-  updatedAt DateTime  @updatedAt
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
 
-  table    CafeTable?  @relation(fields: [tableId], references: [id])
-  openedBy User        @relation("orderOpenedBy", fields: [openedById], references: [id])
-  closedBy User?       @relation("orderClosedBy", fields: [closedById], references: [id])
-  device   Device?     @relation(fields: [deviceId], references: [id])
-  shift    Shift?      @relation(fields: [shiftId], references: [id])
-  lines    OrderLine[]
-  payments Payment[]
-  documents FiscalDocument[]
+  table      CafeTable?       @relation(fields: [tableId], references: [id])
+  openedBy   User             @relation("orderOpenedBy", fields: [openedById], references: [id])
+  closedBy   User?            @relation("orderClosedBy", fields: [closedById], references: [id])
+  device     Device?          @relation(fields: [deviceId], references: [id])
+  shift      Shift?           @relation(fields: [shiftId], references: [id])
+  account    CustomerAccount? @relation(fields: [accountId], references: [id])
+  lines      OrderLine[]
+  payments   Payment[]
+  documents  FiscalDocument[]
   stockMoves StockMove[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
   @@index([status, openedAt])
   @@index([tableId, status])
   @@index([shiftId])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model OrderLine {
-  id      String          @id @default(cuid())
-  orderId String
+  id        String          @id @default(cuid())
+  tenantId  String          @default("")
+  outletId  String
+  orderId   String
   productId String?
   /// Satis anindaki urun adi ve fiyati — sonradan degisse bile fis degismez
   name      String
   unitPrice Int
   vatRate   Int
-  quantity  Decimal        @db.Decimal(10, 3)
+  quantity  Decimal         @db.Decimal(10, 3)
   status    OrderLineStatus @default(NEW)
   note      String?
 
   discountType  DiscountType?
   discountValue Int?
-  isTreat  Boolean @default(false)
-  treatReason String?
-  isVoid   Boolean @default(false)
-  voidReason String?
+  isTreat       Boolean       @default(false)
+  treatReason   String?
+  isVoid        Boolean       @default(false)
+  voidReason    String?
 
   /// Hesaplanan satir tutarlari (kurus)
   grossBeforeDiscount Int @default(0)
@@ -319,8 +820,14 @@ model OrderLine {
   product   Product? @relation(fields: [productId], references: [id])
   createdBy User     @relation(fields: [createdById], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([orderId])
   @@index([status, sentAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ----------------------------------------------------------------- odeme / OKC
@@ -331,6 +838,8 @@ enum PaymentMethod {
   MEAL_CARD
   TRANSFER
   TREAT
+  /// Cari hesaba (veresiye): para sonra tahsil edilir
+  ACCOUNT
 }
 
 enum OkcState {
@@ -348,31 +857,32 @@ enum FiscalDocType {
 
 /**
  * Bir mali belge = yazarkasadan cikan BIR fis.
- *
  * Musteri yari nakit yari kart odese bile fis TEKTIR; bu yuzden odeme
  * parcalari (Payment) tek belgeye baglanir. `clientRef` yazarkasaya giden
  * benzersiz referanstir ve cift fis kesilmesini onleyen anahtardir.
  */
 model FiscalDocument {
   id          String        @id @default(cuid())
+  tenantId    String        @default("")
+  outletId    String
   type        FiscalDocType @default(SALE)
-  clientRef   String        @unique
+  clientRef   String
   orderId     String?
   storeSaleId String?
   /// Belgenin toplam tutari (kurus); iade belgesinde negatif
   total       Int
   state       OkcState      @default(PENDING)
 
-  receiptNo    String?
-  zNo          Int?
-  ekuNo        String?
-  deviceSerial String?
-  printedAt    DateTime?
+  receiptNo        String?
+  zNo              Int?
+  ekuNo            String?
+  deviceSerial     String?
+  printedAt        DateTime?
   /// Cihazdan donen ham cevap — itiraz halinde kanit
-  raw          Json?
-  error        String?
+  raw              Json?
+  error            String?
   /// Cevapsizlik sonrasi kac kez kurtarma denendi
-  recoveryAttempts Int      @default(0)
+  recoveryAttempts Int       @default(0)
 
   createdById String
   deviceId    String?
@@ -388,19 +898,28 @@ model FiscalDocument {
   payments  Payment[]
   refunds   Refund[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, clientRef])
   @@index([state])
   @@index([createdAt])
   @@index([shiftId])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model Payment {
-  id          String        @id @default(cuid())
-  documentId  String?
-  orderId     String?
-  storeSaleId String?
-  method      PaymentMethod
+  id           String        @id @default(cuid())
+  tenantId     String        @default("")
+  outletId     String
+  documentId   String?
+  orderId      String?
+  storeSaleId  String?
+  method       PaymentMethod
   /// Tahsil edilen tutar (kurus). Iade kayitlarinda negatiftir.
-  amount      Int
+  amount       Int
   /// Nakitte musterinin verdigi ve para ustu
   tendered     Int?
   changeGiven  Int?
@@ -420,13 +939,21 @@ model Payment {
   shift     Shift?          @relation(fields: [shiftId], references: [id])
   refunds   Refund[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([shiftId, method])
   @@index([createdAt])
   @@index([documentId])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model Refund {
   id                String        @id @default(cuid())
+  tenantId          String        @default("")
+  outletId          String
   documentId        String?
   originalPaymentId String?
   amount            Int
@@ -439,7 +966,13 @@ model Refund {
   document        FiscalDocument? @relation(fields: [documentId], references: [id])
   originalPayment Payment?        @relation(fields: [originalPaymentId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([createdAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ------------------------------------------------------------- kasa ve vardiya
@@ -450,39 +983,47 @@ enum ShiftStatus {
 }
 
 model Shift {
-  id        String       @id @default(cuid())
-  deviceId  String
-  channel   SalesChannel
-  status    ShiftStatus  @default(OPEN)
+  id           String       @id @default(cuid())
+  tenantId     String       @default("")
+  outletId     String
+  deviceId     String
+  channel      SalesChannel
+  status       ShiftStatus  @default(OPEN)
   /// Kasada baslangicta bulunan para (kurus)
-  openingFloat Int       @default(0)
-  openedById String
-  openedAt   DateTime    @default(now())
-  closedById String?
-  closedAt   DateTime?
+  openingFloat Int          @default(0)
+  openedById   String
+  openedAt     DateTime     @default(now())
+  closedById   String?
+  closedAt     DateTime?
   /// Kapanista fiilen sayilan nakit
-  countedCash Int?
+  countedCash  Int?
   /// Sistemin bekledigi nakit
   expectedCash Int?
   /// Sayim farki (sayilan - beklenen); eksi ise kasa acigi
-  difference  Int?
-  notes       String?
+  difference   Int?
+  notes        String?
   /// Cihazdan alinan Z raporu numarasi
-  zReportNo   Int?
+  zReportNo    Int?
 
-  device        Device         @relation(fields: [deviceId], references: [id])
-  openedBy      User           @relation("shiftOpenedBy", fields: [openedById], references: [id])
-  closedBy      User?          @relation("shiftClosedBy", fields: [closedById], references: [id])
-  orders        Order[]
-  payments      Payment[]
+  device          Device           @relation(fields: [deviceId], references: [id])
+  openedBy        User             @relation("shiftOpenedBy", fields: [openedById], references: [id])
+  closedBy        User?            @relation("shiftClosedBy", fields: [closedById], references: [id])
+  orders          Order[]
+  payments        Payment[]
   fiscalDocuments FiscalDocument[]
-  cashMovements CashMovement[]
-  storeSales    StoreSale[]
-  expenses      Expense[]
-  zReport       ZReport?
+  cashMovements   CashMovement[]
+  storeSales      StoreSale[]
+  expenses        Expense[]
+  zReport         ZReport?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
 
   @@index([status, openedAt])
   @@index([deviceId, status])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 enum CashMovementType {
@@ -496,23 +1037,33 @@ enum CashMovementType {
 }
 
 model CashMovement {
-  id      String           @id @default(cuid())
-  shiftId String
-  type    CashMovementType
+  id          String           @id @default(cuid())
+  tenantId    String           @default("")
+  outletId    String
+  shiftId     String
+  type        CashMovementType
   /// Kasaya giren pozitif, cikan negatif (kurus)
-  amount  Int
-  reason  String?
+  amount      Int
+  reason      String?
   createdById String
-  createdAt DateTime       @default(now())
+  createdAt   DateTime         @default(now())
 
   shift     Shift @relation(fields: [shiftId], references: [id])
   createdBy User  @relation(fields: [createdById], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([shiftId, type])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model ZReport {
   id        String   @id @default(cuid())
+  tenantId  String   @default("")
+  outletId  String
   shiftId   String   @unique
   reportNo  Int?
   printedAt DateTime @default(now())
@@ -521,6 +1072,13 @@ model ZReport {
   rawText   String?
 
   shift Shift @relation(fields: [shiftId], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ------------------------------------------------------------- mutfak stogu
@@ -542,30 +1100,33 @@ enum IngredientKind {
 }
 
 model Ingredient {
-  id          String         @id @default(cuid())
-  name        String         @unique
+  id        String         @id @default(cuid())
+  tenantId  String         @default("")
+  name      String
   /// Sarf malzemesi mi (kahve, sut) yoksa demirbas mi (fincan, tabak)
-  kind        IngredientKind @default(CONSUMABLE)
-  unit        Unit
-  /// Anlik stok (malzemenin kendi biriminde)
-  currentQty  Decimal @db.Decimal(12, 3) @default(0)
-  /// Bu seviyenin altina dusunce uyari verilir
-  criticalQty Decimal @db.Decimal(12, 3) @default(0)
+  kind      IngredientKind @default(CONSUMABLE)
+  unit      Unit
   /// Birim maliyet (kurus) — stok degeri ve kar hesabi icin
-  unitCost    Int     @default(0)
-  supplier    String?
+  unitCost  Int            @default(0)
+  supplier  String?
   /// Malzeme fotografi
-  imageUrl    String?
-  active      Boolean @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  imageUrl  String?
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 
+  // Miktar burada DEGIL: her birimin kendi stogu vardir -> ingredientStocks
   moves        StockMove[]
   recipeItems  RecipeItem[]
   receiptLines GoodsReceiptLine[]
   countLines   StockCountLine[]
 
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  stocks IngredientStock[]
+
+  @@unique([tenantId, name])
   @@index([active])
+  @@index([tenantId])
 }
 
 enum StockMoveType {
@@ -580,6 +1141,8 @@ enum StockMoveType {
 
 model StockMove {
   id           String        @id @default(cuid())
+  tenantId     String        @default("")
+  outletId     String
   ingredientId String
   type         StockMoveType
   /// Artis pozitif, azalis negatif
@@ -599,27 +1162,43 @@ model StockMove {
   createdBy  User       @relation(fields: [createdById], references: [id])
   device     Device?    @relation(fields: [deviceId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([ingredientId, createdAt])
   @@index([type, createdAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model GoodsReceipt {
-  id         String   @id @default(cuid())
-  supplier   String
-  documentNo String?
-  total      Int      @default(0)
-  note       String?
+  id           String   @id @default(cuid())
+  tenantId     String   @default("")
+  outletId     String
+  supplier     String
+  documentNo   String?
+  total        Int      @default(0)
+  note         String?
   receivedById String
-  receivedAt DateTime @default(now())
+  receivedAt   DateTime @default(now())
 
   receivedBy User               @relation(fields: [receivedById], references: [id])
   lines      GoodsReceiptLine[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([receivedAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model GoodsReceiptLine {
   id           String  @id @default(cuid())
+  tenantId     String  @default("")
+  outletId     String
   receiptId    String
   ingredientId String
   quantity     Decimal @db.Decimal(12, 3)
@@ -628,20 +1207,38 @@ model GoodsReceiptLine {
 
   receipt    GoodsReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   ingredient Ingredient   @relation(fields: [ingredientId], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model StockCount {
   id          String   @id @default(cuid())
+  tenantId    String   @default("")
+  outletId    String
   countedById String
   countedAt   DateTime @default(now())
   note        String?
 
   countedBy User             @relation(fields: [countedById], references: [id])
   lines     StockCountLine[]
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model StockCountLine {
   id           String  @id @default(cuid())
+  tenantId     String  @default("")
+  outletId     String
   countId      String
   ingredientId String
   /// Sistemdeki miktar
@@ -652,12 +1249,20 @@ model StockCountLine {
 
   count      StockCount @relation(fields: [countId], references: [id], onDelete: Cascade)
   ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ---------------------------------------------------------------- magaza stogu
 
 model StoreProduct {
   id         String   @id @default(cuid())
+  tenantId   String   @default("")
   categoryId String?
   name       String
   brand      String?
@@ -673,49 +1278,61 @@ model StoreProduct {
   category Category?      @relation(fields: [categoryId], references: [id])
   variants StoreVariant[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@index([active])
+  @@index([tenantId])
 }
 
 model StoreVariant {
   id        String  @id @default(cuid())
+  tenantId  String  @default("")
   productId String
   /// Beden: 2 yas, 4 yas, S, M ...
   size      String
   color     String
   /// Barkod — kasada okutulan deger
-  barcode   String  @unique
+  barcode   String
   sku       String?
   /// Varyanta ozel fiyat (bos ise urunun fiyati gecerli)
   price     Int?
-  /// Adet bazli stok
-  stock     Int     @default(0)
-  criticalStock Int @default(0)
+  /// Alis maliyeti (kurus). Excel aktariminda gelir; kar hesabinda kullanilir.
+  cost      Int?
   active    Boolean @default(true)
 
-  product StoreProduct     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  lines   StoreSaleLine[]
-  moves   StoreStockMove[]
+  product     StoreProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  lines       StoreSaleLine[]
+  moves       StoreStockMove[]
   returnLines StoreReturnLine[]
 
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  stocks VariantStock[]
+
   @@unique([productId, size, color])
-  @@index([stock])
+  @@unique([tenantId, barcode])
+  @@index([tenantId])
 }
 
 model StoreSale {
-  id     String      @id @default(cuid())
+  id       String      @id @default(cuid())
+  tenantId String      @default("")
+  outletId String
   /// Satis numarasi: SA-260810-001
-  code   String      @unique
-  status OrderStatus @default(OPEN)
+  code     String
+  status   OrderStatus @default(OPEN)
 
-  discountType  DiscountType?
-  discountValue Int?
-  subtotal      Int @default(0)
-  lineDiscountTotal Int @default(0)
-  orderDiscountTotal Int @default(0)
-  netTotal      Int @default(0)
-  vatTotal      Int @default(0)
-  total         Int @default(0)
-  vatBreakdown  Json?
+  discountType       DiscountType?
+  discountValue      Int?
+  subtotal           Int           @default(0)
+  lineDiscountTotal  Int           @default(0)
+  orderDiscountTotal Int           @default(0)
+  netTotal           Int           @default(0)
+  vatTotal           Int           @default(0)
+  total              Int           @default(0)
+  vatBreakdown       Json?
+
+  /// Cari hesap secildiyse: hesabin iskontosu uygulanir, "Cari" ile odenebilir
+  accountId String?
 
   createdById String
   deviceId    String?
@@ -723,20 +1340,30 @@ model StoreSale {
   createdAt   DateTime  @default(now())
   closedAt    DateTime?
 
-  createdBy User            @relation(fields: [createdById], references: [id])
-  device    Device?         @relation(fields: [deviceId], references: [id])
-  shift     Shift?          @relation(fields: [shiftId], references: [id])
+  account   CustomerAccount? @relation(fields: [accountId], references: [id])
+  createdBy User             @relation(fields: [createdById], references: [id])
+  device    Device?          @relation(fields: [deviceId], references: [id])
+  shift     Shift?           @relation(fields: [shiftId], references: [id])
   lines     StoreSaleLine[]
   payments  Payment[]
   documents FiscalDocument[]
   returns   StoreReturn[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
   @@index([createdAt])
   @@index([shiftId])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model StoreSaleLine {
   id        String  @id @default(cuid())
+  tenantId  String  @default("")
+  outletId  String
   saleId    String
   variantId String?
   /// Satis anindaki bilgi kopyasi
@@ -748,19 +1375,25 @@ model StoreSaleLine {
   vatRate   Int
   quantity  Int     @default(1)
 
-  discountType  DiscountType?
-  discountValue Int?
-  grossBeforeDiscount Int @default(0)
-  lineDiscount        Int @default(0)
-  orderDiscountShare  Int @default(0)
-  gross               Int @default(0)
-  net                 Int @default(0)
-  vat                 Int @default(0)
+  discountType        DiscountType?
+  discountValue       Int?
+  grossBeforeDiscount Int           @default(0)
+  lineDiscount        Int           @default(0)
+  orderDiscountShare  Int           @default(0)
+  gross               Int           @default(0)
+  net                 Int           @default(0)
+  vat                 Int           @default(0)
 
   sale    StoreSale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   variant StoreVariant? @relation(fields: [variantId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([saleId])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 enum StoreReturnType {
@@ -770,6 +1403,8 @@ enum StoreReturnType {
 
 model StoreReturn {
   id             String          @id @default(cuid())
+  tenantId       String          @default("")
+  outletId       String
   originalSaleId String?
   type           StoreReturnType @default(RETURN)
   reason         String?
@@ -782,11 +1417,19 @@ model StoreReturn {
   createdBy    User              @relation(fields: [createdById], references: [id])
   lines        StoreReturnLine[]
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([createdAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model StoreReturnLine {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
+  tenantId  String  @default("")
+  outletId  String
   returnId  String
   variantId String
   quantity  Int
@@ -797,23 +1440,38 @@ model StoreReturnLine {
 
   storeReturn StoreReturn  @relation(fields: [returnId], references: [id], onDelete: Cascade)
   variant     StoreVariant @relation(fields: [variantId], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 model StoreStockMove {
-  id        String        @id @default(cuid())
-  variantId String
-  type      StockMoveType
-  quantity  Int
-  beforeQty Int
-  afterQty  Int
-  note      String?
+  id          String        @id @default(cuid())
+  tenantId    String        @default("")
+  outletId    String
+  variantId   String
+  type        StockMoveType
+  quantity    Int
+  beforeQty   Int
+  afterQty    Int
+  note        String?
   createdById String
-  createdAt DateTime      @default(now())
+  createdAt   DateTime      @default(now())
 
   variant   StoreVariant @relation(fields: [variantId], references: [id])
   createdBy User         @relation(fields: [createdById], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
   @@index([variantId, createdAt])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // -------------------------------------------------------------------- personel
@@ -825,29 +1483,39 @@ enum AttendanceStatus {
 }
 
 model Attendance {
-  id         String           @id @default(cuid())
-  userId     String
-  clockInAt  DateTime
-  clockOutAt DateTime?
-  breakMinutes Int            @default(0)
-  status     AttendanceStatus @default(OPEN)
-  note       String?
+  id           String           @id @default(cuid())
+  tenantId     String           @default("")
+  outletId     String?
+  userId       String
+  clockInAt    DateTime
+  clockOutAt   DateTime?
+  breakMinutes Int              @default(0)
+  status       AttendanceStatus @default(OPEN)
+  note         String?
   /// Mudur elle duzelttiyse kim yapti
   approvedById String?
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   user       User  @relation("attendanceUser", fields: [userId], references: [id])
   approvedBy User? @relation("attendanceApprover", fields: [approvedById], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet? @relation(fields: [outletId], references: [id])
+
   @@index([userId, clockInAt])
   @@index([status])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ---------------------------------------------------------------------- gider
 
 model Expense {
   id          String        @id @default(cuid())
+  tenantId    String        @default("")
+  outletId    String?
   category    String
   description String?
   /// Tutar (kurus)
@@ -861,30 +1529,150 @@ model Expense {
   paidBy User   @relation(fields: [paidById], references: [id])
   shift  Shift? @relation(fields: [shiftId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet? @relation(fields: [outletId], references: [id])
+
   @@index([paidAt])
   @@index([category])
+  @@index([tenantId])
+  @@index([outletId])
 }
 
 // ------------------------------------------------------------------- denetim
 
 model AuditLog {
-  id       String   @id @default(cuid())
-  userId   String?
-  deviceId String?
+  id        String   @id @default(cuid())
+  tenantId  String   @default("")
+  userId    String?
+  deviceId  String?
   /// Yapilan is: order.discount, payment.refund, shift.close ...
-  action   String
-  entity   String?
-  entityId String?
+  action    String
+  entity    String?
+  entityId  String?
   /// Degisiklik oncesi ve sonrasi
-  before   Json?
-  after    Json?
-  ip       String?
+  before    Json?
+  after     Json?
+  ip        String?
   createdAt DateTime @default(now())
 
   user   User?   @relation(fields: [userId], references: [id])
   device Device? @relation(fields: [deviceId], references: [id])
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
   @@index([createdAt])
   @@index([action, createdAt])
   @@index([entity, entityId])
+  @@index([tenantId])
+}
+
+// ---------------------------------------------------------------- entegrasyonlar
+
+model Integration {
+  id         String  @id @default(cuid())
+  tenantId   String
+  provider   String // Yemeksepeti, Getir vs.
+  apiKey     String?
+  webhookUrl String?
+  isActive   Boolean @default(true)
+  settings   Json?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+// ------------------------------------------------------------------ cari hesap
+
+/// Veresiye calisan musteri. Bakiye hareketlerin toplamidir; ayri bir
+/// "bakiye" kolonu tutulmaz, boylece hareketle bakiye hic ayrismaz.
+model CustomerAccount {
+  id              String   @id @default(cuid())
+  tenantId        String   @default("")
+  name            String
+  phone           String?
+  /// Vergi no / TC — fatura kesilecekse
+  taxNo           String?
+  note            String?
+  /// Hesaba ozel iskonto yuzdesi (0-100); adisyona ve satisa otomatik uygulanir
+  discountPercent Int      @default(0)
+  /// Borc siniri (kurus). Bos ise sinir yok.
+  creditLimit     Int?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  entries    AccountEntry[]
+  orders     Order[]
+  storeSales StoreSale[]
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, active, name])
+  // Musterinin kimligi telefondur: kasada once numaradan aranir
+  @@index([tenantId, phone])
+}
+
+enum AccountEntryType {
+  /// Cariye yazilan satis (borc artar)
+  SALE
+  /// Tahsilat (borc azalir)
+  COLLECTION
+  /// Cariye yazilmis satisin iadesi (borc azalir)
+  REFUND
+  /// Elle duzeltme / acilis bakiyesi (arti veya eksi)
+  ADJUSTMENT
+}
+
+model AccountEntry {
+  id          String           @id @default(cuid())
+  tenantId    String           @default("")
+  outletId    String
+  accountId   String
+  type        AccountEntryType
+  /// Kurus. Arti: musteri borclanir, eksi: borcu azalir
+  amount      Int
+  /// Tahsilatin nasil alindigi (nakit / kart / havale)
+  method      PaymentMethod?
+  orderId     String?
+  storeSaleId String?
+  documentId  String?
+  shiftId     String?
+  note        String?
+  createdById String
+  createdAt   DateTime         @default(now())
+
+  account   CustomerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdBy User            @relation(fields: [createdById], references: [id])
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([tenantId])
+  @@index([outletId])
+}
+
+// ------------------------------------------------------------------- bildirim
+
+/// Tarayici bildirim aboneligi (Web Push). Yonetim panelinde "bu telefona
+/// bildirim gelsin" diyen her tarayici bir kayittir.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  tenantId   String    @default("")
+  userId     String
+  endpoint   String
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, endpoint])
+  @@index([tenantId])
 }

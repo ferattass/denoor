@@ -8,12 +8,14 @@ import { ProductsService } from './products.service';
 const createSchema = z.object({
   categoryId: z.string().min(1),
   name: z.string().min(2, 'Urun adi en az 2 karakter'),
+  /** Urun kodu — mutfakta uretim girerken koduyla aranir */
+  sku: z.string().trim().max(30).nullable().optional(),
   /** Kurus */
   price: z.number().int().positive('Fiyat sifirdan buyuk olmali'),
   vatRate: z.number().int().optional(),
   isKitchen: z.boolean().optional(),
-  imageUrl: z.string().max(300).optional(),
-  color: z.string().max(20).optional(),
+  imageUrl: z.string().max(300).nullable().optional(),
+  color: z.string().max(20).nullable().optional(),
   sortOrder: z.number().int().optional(),
 });
 
@@ -27,8 +29,8 @@ const categorySchema = z.object({
   name: z.string().min(2, 'Kategori adi en az 2 karakter'),
   channel: z.enum(['CAFE', 'STORE']).optional(),
   sortOrder: z.number().int().optional(),
-  color: z.string().max(20).optional(),
-  imageUrl: z.string().max(300).optional(),
+  color: z.string().max(20).nullable().optional(),
+  imageUrl: z.string().max(300).nullable().optional(),
 });
 
 const categoryUpdateSchema = categorySchema.partial().extend({

@@ -1,0 +1,538 @@
+/* ============================================================
+   Orvia yonetim paneli (Orvia ekibi)
+   Kafe arayuzuyle ayni degiskenleri kullanir; yalnizca burada
+   gereken bilesenleri ekler. Renk/olcu degeri UYDURULMAZ.
+   ============================================================ */
+
+.app--platform {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar.topbar--platform {
+  background: var(--navy);
+  color: #fff;
+  grid-template-columns: auto 1fr auto auto;
+}
+
+.topbar.topbar--platform .topbar__brand,
+.topbar.topbar--platform .topbar__who strong {
+  color: #fff;
+}
+
+.topbar.topbar--platform .topbar__who span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.main.main--platform {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg);
+}
+
+/* --------------------------------------------------------- ust gezinme */
+
+.topnav {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.topnav__item {
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.topnav__item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.topnav__item--active {
+  background: var(--orange);
+  color: #fff;
+}
+
+/* ------------------------------------------------------- yardimci siniflar */
+
+.muted {
+  color: var(--text-muted);
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.warn-text {
+  color: var(--orange-dark);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+
+.form-error {
+  background: var(--red-light);
+  color: var(--red);
+  border-radius: var(--r-btn);
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.backlink {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backlink:hover {
+  color: var(--orange-dark);
+}
+
+.code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--neutral);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border-radius: var(--r-card);
+}
+
+.input.input--select {
+  min-width: 190px;
+}
+
+.badge.badge--ok {
+  background: var(--mint);
+  color: var(--green);
+  border-color: var(--mint-border);
+}
+
+.badge.badge--info {
+  background: var(--orange-tint);
+  color: var(--orange-dark);
+  border-color: var(--orange-light);
+}
+
+.badge.badge--bad {
+  background: var(--red-light);
+  color: var(--red);
+}
+
+.badge.badge--muted {
+  background: var(--neutral);
+  color: var(--text-muted);
+}
+
+.stat.stat--alert {
+  border-color: var(--orange-light);
+  background: var(--orange-tint);
+}
+
+.stat__value.stat__value--sm {
+  font-size: 22px;
+}
+
+.login__brand {
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--orange);
+  margin-bottom: 6px;
+}
+
+.login__title {
+  text-align: center;
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+
+/* ------------------------------------------------------------ filo tablosu */
+
+.fleet-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0 14px;
+}
+
+.fleet-toolbar .input.input {
+  max-width: 260px;
+}
+
+.fleet-toolbar .chiprow {
+  flex: 1;
+  min-width: 200px;
+}
+
+.table--fleet td {
+  vertical-align: top;
+}
+
+.fleet-name {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.fleet-name:hover {
+  color: var(--orange-dark);
+}
+
+.fleet-sub {
+  color: var(--text-faint);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+/* Bugun hic satis yapmamis kafe: satir soluklasir, gozden kacmaz */
+.row--silent {
+  background: var(--orange-tint);
+}
+
+.fleet-trend {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.fleet-trend--up {
+  color: var(--green-mid);
+}
+
+.fleet-trend--down {
+  color: var(--red);
+}
+
+.fleet-trend--flat,
+.fleet-trend--none {
+  color: var(--text-faint);
+}
+
+.fleet-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 260px;
+}
+
+.flag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--neutral);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.flag--warn {
+  background: var(--orange-light);
+  color: var(--orange-dark);
+}
+
+.flag--bad {
+  background: var(--red-light);
+  color: var(--red);
+}
+
+.flag--muted {
+  background: transparent;
+  color: var(--text-faint);
+}
+
+/* ---------------------------------------------------------------- uyarilar */
+
+.fleet-alerts {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.fleet-alert {
+  border-radius: var(--r-btn);
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.fleet-alert--warn {
+  background: var(--orange-tint);
+  border-color: var(--orange-light);
+  color: var(--orange-dark);
+}
+
+.fleet-alert--info {
+  background: var(--neutral);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.fleet-alert--danger {
+  background: var(--red-light);
+  border-color: #f9b8b8;
+  color: var(--red);
+}
+
+/* Kutular da bu tutari tek satirda tasiyacak kadar genis olsun. */
+.main--platform .stat-grid {
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+}
+
+.main--platform .stat__value {
+  font-size: clamp(17px, 1.45vw, 23px);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 31 gunluk grafikte deger etiketi okunmaz, yalnizca gurultu yapar;
+   rakam zaten sutunun ustunde tooltip olarak duruyor. */
+.chart--dense {
+  height: 220px;
+  margin-bottom: 26px;
+}
+
+.chart--dense .chart__value {
+  display: none;
+}
+
+.chart--dense .chart__label {
+  font-size: 9px;
+  transform: rotate(-45deg);
+  transform-origin: top left;
+  white-space: nowrap;
+  height: 14px;
+}
+
+/* ------------------------------------------------------------------ sekmeler */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+
+.tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab--active {
+  color: var(--orange-dark);
+  border-bottom-color: var(--orange);
+}
+
+.btn.btn--sm {
+  padding: 5px 11px;
+  font-size: 13px;
+  min-height: 0;
+}
+
+.section-title .btn--sm {
+  float: right;
+  margin-top: -4px;
+}
+
+/* --------------------------------------------------------------- birimler */
+
+.outlet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.outlet-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 14px;
+}
+
+.outlet-card--off {
+  opacity: 0.55;
+}
+
+.outlet-card__top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.outlet-card__icon {
+  font-size: 22px;
+}
+
+.outlet-card__stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pairing-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 30px;
+  letter-spacing: 6px;
+  text-align: center;
+  background: var(--neutral);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--r-card);
+  padding: 18px;
+  margin: 12px 0 16px;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------- yeni kafe */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.plan-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.plan-card {
+  flex: 1 1 240px;
+  text-align: left;
+  padding: 24px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--card);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font: inherit;
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.plan-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.15);
+  border-color: var(--border-hover);
+}
+
+.plan-card--active {
+  border-color: var(--orange) !important;
+  background: linear-gradient(to bottom right, var(--orange-tint), var(--card));
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.15), 0 12px 24px -8px rgba(249, 115, 22, 0.2);
+}
+
+.plan-card--popular {
+  border-color: var(--border-hover);
+}
+
+.plan-badge {
+  position: absolute;
+  top: -12px;
+  right: 16px;
+  background: var(--orange);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  box-shadow: 0 4px 10px rgba(249, 115, 22, 0.3);
+}
+
+.plan-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plan-card strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.plan-price-text {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.check-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--orange);
+  flex-shrink: 0;
+}
+
+@media print {
+  .topbar,
+  .row-actions {
+    display: none;
+  }
+}

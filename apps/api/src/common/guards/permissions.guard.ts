@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import { effectivePermissions, type Permission } from '@denoor/shared';
 import { SettingsService } from '../../settings/settings.service';
-import { PERMISSIONS_KEY, type AuthContext } from '../auth.decorators';
+import { ANY_PERMISSION_KEY, PERMISSIONS_KEY, type AuthContext } from '../auth.decorators';
 
 /**
  * Yetki kontrolu. Kural motoru packages/shared icinde; burada yalnizca
@@ -21,7 +21,11 @@ export class PermissionsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!required?.length) return true;
+    const herhangi = this.reflector.getAllAndOverride<Permission[]>(ANY_PERMISSION_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!required?.length && !herhangi?.length) return true;
 
     const request = context.switchToHttp().getRequest<{ auth?: AuthContext }>();
     const auth = request.auth;
@@ -31,13 +35,13 @@ export class PermissionsGuard implements CanActivate {
     const allowed = effectivePermissions({
       role: auth.role,
       deviceType: auth.deviceType,
-      managerCanSeeFinance: settings.managerCanSeeFinance,
     });
 
-    const missing = required.filter((permission) => !allowed.has(permission));
-    if (missing.length > 0) {
+    const missing = (required ?? []).filter((permission) => !allowed.has(permission));
+    const herhangiVar = !herhangi?.length || herhangi.some((permission) => allowed.has(permission));
+    if (missing.length > 0 || !herhangiVar) {
       throw new ForbiddenException(
-        `Bu islem icin yetkiniz yok (${auth.role} / ${auth.deviceName}). Mudurden onay alin.`,
+        `Bu islem bu cihazda yapilamaz (${auth.role} / ${auth.deviceName}). Isletme sahibine bildirin.`,
       );
     }
     return true;
