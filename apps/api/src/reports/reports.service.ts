@@ -43,7 +43,7 @@ export class ReportsService {
     // yalnizca o birim (kasanin bakisi).
     const birim = outletId ? { outletId } : {};
 
-    const [cafe, store, payments, expenses, openOrders, treats] =
+    const [cafe, store, payments, expenses, openOrders, treats, cari] =
       await Promise.all([
         this.prisma.order.aggregate({
           where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
@@ -55,12 +55,7 @@ export class ReportsService {
           _sum: { total: true, netTotal: true, vatTotal: true },
           _count: { _all: true },
         }),
-        this.prisma.payment.groupBy({
-          by: ["method"],
-          where: { createdAt: { gte: from, lt: to }, ...birim },
-          _sum: { amount: true },
-          _count: { _all: true },
-        }),
+        this.paymentBreakdown(from, to, outletId),
         this.prisma.expense.aggregate({
           where: { paidAt: { gte: from, lt: to }, ...birim },
           _sum: { amount: true },
@@ -74,10 +69,14 @@ export class ReportsService {
             lineDiscountTotal: true,
           },
         }),
+        this.accountAdjust(from, to, outletId),
       ]);
 
-    const cafeTotal = cafe._sum.total ?? 0;
-    const storeTotal = store._sum.total ?? 0;
+    // Cariye yazilan satis ciro degildir; tahsil edildigi gun ciroya girer
+    const cafeTotal =
+      (cafe._sum.total ?? 0) - cari.cafeOnAccount + cari.cafeCollected;
+    const storeTotal =
+      (store._sum.total ?? 0) - cari.storeOnAccount + cari.storeCollected;
     const expenseTotal = expenses._sum.amount ?? 0;
 
     return {
@@ -94,11 +93,9 @@ export class ReportsService {
         storeSales: store._count._all,
         openOrders,
       },
-      byPaymentMethod: payments.map((row) => ({
-        method: row.method,
-        amount: row._sum.amount ?? 0,
-        count: row._count._all,
-      })),
+      byPaymentMethod: payments.all,
+      onAccount: cari.cafeOnAccount + cari.storeOnAccount,
+      collected: cari.cafeCollected + cari.storeCollected,
       expenses: expenseTotal,
       discounts:
         (treats._sum.orderDiscountTotal ?? 0) +
@@ -146,12 +143,7 @@ export class ReportsService {
       this.dayTotals(lastWeekSameDay, addDays(lastWeekSameDay, 1), outletId),
       this.dayTotals(weekStart, today, outletId),
       this.hourlyDistribution({ from: today, to: tomorrow }, outletId),
-      this.prisma.payment.groupBy({
-        by: ["method"],
-        where: { createdAt: { gte: today, lt: tomorrow }, ...birim },
-        _sum: { amount: true },
-        _count: { _all: true },
-      }),
+      this.paymentBreakdown(today, tomorrow, outletId),
       this.topProducts({ from: today, to: tomorrow }, 8, outletId),
       this.prisma.order.count({ where: { status: "OPEN", ...birim } }),
       this.criticalStockCount(outletId),
@@ -205,11 +197,9 @@ export class ReportsService {
         orders: Number(row.orders),
         revenue: Number(row.revenue),
       })),
-      byPaymentMethod: odemeler.map((row) => ({
-        method: row.method,
-        amount: row._sum.amount ?? 0,
-        count: row._count._all,
-      })),
+      byPaymentMethod: odemeler.all,
+      /** Kanal bazinda odeme yontemi: kafe ve magaza takip ekranlari icin */
+      byPaymentMethodChannel: { cafe: odemeler.cafe, store: odemeler.store },
       topProducts: enCokSatan.map((row) => ({
         name: row.name,
         quantity: Number(row.quantity),
@@ -227,10 +217,144 @@ export class ReportsService {
     };
   }
 
+  /**
+   * Cari (veresiye) duzeltmesi.
+   *
+   * Cariye yazilan satis o gun kasaya para getirmez; ciroya TAHSILAT
+   * yapildigi gun girer. Bu yuzden aralik icindeki ACCOUNT odemeleri
+   * cirodan dusulur, aralik icindeki tahsilatlar (tahsilati alan birimin
+   * kanalina gore) eklenir. Tahsilat yontemi (nakit/kart/havale) ayrica
+   * doner ki odeme yontemi dokumune de yansisin.
+   */
+  private async accountAdjust(from: Date, to: Date, outletId?: string) {
+    const birim = outletId ? { outletId } : {};
+    const [cafeAccount, storeAccount, collections, outlets] = await Promise.all([
+      this.prisma.payment.aggregate({
+        where: {
+          method: "ACCOUNT",
+          orderId: { not: null },
+          createdAt: { gte: from, lt: to },
+          ...birim,
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.payment.aggregate({
+        where: {
+          method: "ACCOUNT",
+          storeSaleId: { not: null },
+          createdAt: { gte: from, lt: to },
+          ...birim,
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.accountEntry.groupBy({
+        by: ["outletId", "method"],
+        where: { type: "COLLECTION", createdAt: { gte: from, lt: to }, ...birim },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      this.prisma.outlet.findMany({ select: { id: true, kind: true } }),
+    ]);
+
+    const kind = new Map(outlets.map((outlet) => [outlet.id, outlet.kind]));
+    const byMethod = {
+      CAFE: new Map<string, { amount: number; count: number }>(),
+      STORE: new Map<string, { amount: number; count: number }>(),
+    };
+    let cafeCollected = 0;
+    let storeCollected = 0;
+    for (const row of collections) {
+      // Tahsilat kaydi eksi tutulur (borc azalir); ciroya arti girer
+      const amount = -(row._sum.amount ?? 0);
+      const channel = kind.get(row.outletId) === "STORE" ? "STORE" : "CAFE";
+      if (channel === "STORE") storeCollected += amount;
+      else cafeCollected += amount;
+      const method = row.method ?? "CASH";
+      const current = byMethod[channel].get(method) ?? { amount: 0, count: 0 };
+      current.amount += amount;
+      current.count += row._count._all;
+      byMethod[channel].set(method, current);
+    }
+
+    return {
+      cafeOnAccount: cafeAccount._sum.amount ?? 0,
+      storeOnAccount: storeAccount._sum.amount ?? 0,
+      cafeCollected,
+      storeCollected,
+      collectionsByMethod: byMethod,
+    };
+  }
+
+  /**
+   * Odeme yontemi dokumu — kafe, magaza ve toplam.
+   * Cari (ACCOUNT) para getirmedigi icin listede yer almaz; cari
+   * tahsilatlari alindigi yontemin satirina eklenir.
+   */
+  private async paymentBreakdown(from: Date, to: Date, outletId?: string) {
+    const birim = outletId ? { outletId } : {};
+    const kanal = (filter: { orderId?: { not: null }; storeSaleId?: { not: null } }) =>
+      this.prisma.payment.groupBy({
+        by: ["method"],
+        where: {
+          createdAt: { gte: from, lt: to },
+          method: { not: "ACCOUNT" },
+          ...filter,
+          ...birim,
+        },
+        _sum: { amount: true },
+        _count: { _all: true },
+      });
+    const [cafe, store, cari] = await Promise.all([
+      kanal({ orderId: { not: null } }),
+      kanal({ storeSaleId: { not: null } }),
+      this.accountAdjust(from, to, outletId),
+    ]);
+
+    type Row = { method: string; amount: number; count: number };
+    const topla = (
+      rows: typeof cafe,
+      collections: Map<string, { amount: number; count: number }>,
+    ): Row[] => {
+      const map = new Map<string, Row>();
+      for (const row of rows) {
+        map.set(row.method, {
+          method: row.method,
+          amount: row._sum.amount ?? 0,
+          count: row._count._all,
+        });
+      }
+      for (const [method, value] of collections) {
+        const current = map.get(method) ?? { method, amount: 0, count: 0 };
+        current.amount += value.amount;
+        current.count += value.count;
+        map.set(method, current);
+      }
+      return [...map.values()]
+        .filter((row) => row.amount !== 0 || row.count > 0)
+        .sort((a, b) => b.amount - a.amount);
+    };
+
+    const cafeRows = topla(cafe, cari.collectionsByMethod.CAFE);
+    const storeRows = topla(store, cari.collectionsByMethod.STORE);
+    const all = new Map<string, Row>();
+    for (const row of [...cafeRows, ...storeRows]) {
+      const current = all.get(row.method) ?? { method: row.method, amount: 0, count: 0 };
+      current.amount += row.amount;
+      current.count += row.count;
+      all.set(row.method, current);
+    }
+
+    return {
+      all: [...all.values()].sort((a, b) => b.amount - a.amount),
+      cafe: cafeRows,
+      store: storeRows,
+    };
+  }
+
   /** Bir gun/aralik icin kafe + magaza toplami */
   private async dayTotals(from: Date, to: Date, outletId?: string) {
     const birim = outletId ? { outletId } : {};
-    const [cafe, store] = await Promise.all([
+    const [cafe, store, cari] = await Promise.all([
       this.prisma.order.aggregate({
         where: { status: "PAID", closedAt: { gte: from, lt: to }, ...birim },
         _sum: {
@@ -251,10 +375,14 @@ export class ReportsService {
         },
         _count: { _all: true },
       }),
+      this.accountAdjust(from, to, outletId),
     ]);
 
-    const cafeTotal = cafe._sum.total ?? 0;
-    const storeTotal = store._sum.total ?? 0;
+    const cafeSales = cafe._sum.total ?? 0;
+    const storeSales = store._sum.total ?? 0;
+    // Ciro = kapanan satis - cariye yazilan + bugun tahsil edilen cari
+    const cafeTotal = cafeSales - cari.cafeOnAccount + cari.cafeCollected;
+    const storeTotal = storeSales - cari.storeOnAccount + cari.storeCollected;
     const revenue = cafeTotal + storeTotal;
     const orders = cafe._count._all + store._count._all;
 
@@ -262,10 +390,16 @@ export class ReportsService {
       revenue,
       cafeRevenue: cafeTotal,
       storeRevenue: storeTotal,
+      /** Cariye yazilan (henuz tahsil edilmemis) satis — ciroya dahil degil */
+      onAccount: cari.cafeOnAccount + cari.storeOnAccount,
+      cafeOnAccount: cari.cafeOnAccount,
+      storeOnAccount: cari.storeOnAccount,
+      /** Bu aralikta tahsil edilen cari borc — ciroya dahil */
+      collected: cari.cafeCollected + cari.storeCollected,
       orders,
       guests: cafe._sum.guestCount ?? 0,
-      /** Ortalama adisyon/fis tutari — "sepet buyuklugu" */
-      avgTicket: orders > 0 ? Math.round(revenue / orders) : 0,
+      /** Ortalama adisyon/fis tutari — "sepet buyuklugu" (cari dahil satis) */
+      avgTicket: orders > 0 ? Math.round((cafeSales + storeSales) / orders) : 0,
       discounts:
         (cafe._sum.orderDiscountTotal ?? 0) +
         (cafe._sum.lineDiscountTotal ?? 0) +
@@ -330,12 +464,34 @@ export class ReportsService {
                   WHERE o."tenantId" = ${tenantId}
                     AND o.status = 'PAID'
                     AND (${birim}::text IS NULL OR o."outletId" = ${birim})
-                    AND (o."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS cafe,
+                    AND (o."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0)
+        - COALESCE((SELECT SUM(p.amount) FROM "Payment" p
+                  WHERE p."tenantId" = ${tenantId}
+                    AND p.method = 'ACCOUNT' AND p."orderId" IS NOT NULL
+                    AND (${birim}::text IS NULL OR p."outletId" = ${birim})
+                    AND (p."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0)
+        - COALESCE((SELECT SUM(e.amount) FROM "AccountEntry" e
+                  JOIN "Outlet" ot ON ot.id = e."outletId"
+                  WHERE e."tenantId" = ${tenantId}
+                    AND e.type = 'COLLECTION' AND ot.kind <> 'STORE'
+                    AND (${birim}::text IS NULL OR e."outletId" = ${birim})
+                    AND (e."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS cafe,
         COALESCE((SELECT SUM(s.total) FROM "StoreSale" s
                   WHERE s."tenantId" = ${tenantId}
                     AND s.status = 'PAID'
                     AND (${birim}::text IS NULL OR s."outletId" = ${birim})
-                    AND (s."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS store
+                    AND (s."closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0)
+        - COALESCE((SELECT SUM(p.amount) FROM "Payment" p
+                  WHERE p."tenantId" = ${tenantId}
+                    AND p.method = 'ACCOUNT' AND p."storeSaleId" IS NOT NULL
+                    AND (${birim}::text IS NULL OR p."outletId" = ${birim})
+                    AND (p."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0)
+        - COALESCE((SELECT SUM(e.amount) FROM "AccountEntry" e
+                  JOIN "Outlet" ot ON ot.id = e."outletId"
+                  WHERE e."tenantId" = ${tenantId}
+                    AND e.type = 'COLLECTION' AND ot.kind = 'STORE'
+                    AND (${birim}::text IS NULL OR e."outletId" = ${birim})
+                    AND (e."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${this.timezone})::date = days.day), 0) AS store
       FROM days
       ORDER BY days.day`;
   }
@@ -578,7 +734,7 @@ export class ReportsService {
 
   /** Kar/zarar: ciro - gider - malzeme maliyeti */
   async finance(range: DateRange) {
-    const [cafe, store, expensesByCategory, consumption] = await Promise.all([
+    const [cafe, store, expensesByCategory, consumption, cari] = await Promise.all([
       this.prisma.order.aggregate({
         where: { status: "PAID", closedAt: { gte: range.from, lte: range.to } },
         _sum: { total: true, netTotal: true, vatTotal: true },
@@ -598,9 +754,16 @@ export class ReportsService {
         WHERE m."tenantId" = ${requireTenantId()}
           AND m.type IN ('CONSUMPTION', 'WASTE')
           AND m."createdAt" BETWEEN ${range.from} AND ${range.to}`,
+      // Aralik bitisi dahil (lte); accountAdjust "lt" kullandigi icin 1 ms ekle
+      this.accountAdjust(range.from, new Date(range.to.getTime() + 1)),
     ]);
 
-    const revenue = (cafe._sum.total ?? 0) + (store._sum.total ?? 0);
+    // Cariye yazilan satis tahsil edilene kadar ciro sayilmaz
+    const cafeRevenue =
+      (cafe._sum.total ?? 0) - cari.cafeOnAccount + cari.cafeCollected;
+    const storeRevenue =
+      (store._sum.total ?? 0) - cari.storeOnAccount + cari.storeCollected;
+    const revenue = cafeRevenue + storeRevenue;
     const expenseTotal = expensesByCategory.reduce(
       (sum, row) => sum + (row._sum.amount ?? 0),
       0,
@@ -611,8 +774,10 @@ export class ReportsService {
       range,
       revenue: {
         total: revenue,
-        cafe: cafe._sum.total ?? 0,
-        store: store._sum.total ?? 0,
+        cafe: cafeRevenue,
+        store: storeRevenue,
+        onAccount: cari.cafeOnAccount + cari.storeOnAccount,
+        collected: cari.cafeCollected + cari.storeCollected,
         net: (cafe._sum.netTotal ?? 0) + (store._sum.netTotal ?? 0),
         vat: (cafe._sum.vatTotal ?? 0) + (store._sum.vatTotal ?? 0),
       },

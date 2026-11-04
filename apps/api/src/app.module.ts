@@ -25,6 +25,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
+import { RecipesModule } from './recipes/recipes.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { SettingsModule } from './settings/settings.module';
 import { ShiftsModule } from './shifts/shifts.module';
@@ -42,6 +43,7 @@ import { UploadsModule } from './uploads/uploads.module';
     RealtimeModule,
     OkcModule,
     ProductsModule,
+    RecipesModule,
     InventoryModule,
     OrdersModule,
     ShiftsModule,

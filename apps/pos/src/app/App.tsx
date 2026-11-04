@@ -10,6 +10,7 @@ import { OrderScreen } from "../screens/cafe/OrderScreen";
 import { MasaDuzeni } from "../screens/cafe/MasaDuzeni";
 import { KitchenScreen } from "../screens/kitchen/KitchenScreen";
 import { InventoryScreen } from "../screens/kitchen/InventoryScreen";
+import { RecipeBook } from "../screens/kitchen/RecipeBook";
 import { StoreSale } from "../screens/store/StoreSale";
 import { StoreStock } from "../screens/store/StoreStock";
 import { StoreBarcodes } from "../screens/store/StoreBarcodes";
@@ -196,6 +197,7 @@ export function App() {
         {/* --- mutfak */}
         <Route path="/mutfak" element={g(P.KITCHEN_QUEUE, <KitchenScreen />)} />
         <Route path="/stok" element={g(P.KITCHEN_COUNT, <InventoryScreen />)} />
+        <Route path="/receteler" element={g(P.KITCHEN_QUEUE, <RecipeBook />)} />
 
         {/* --- magaza */}
         <Route path="/magaza/satis" element={k(P.STORE_SELL, <StoreSale />)} />

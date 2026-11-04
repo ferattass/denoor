@@ -440,6 +440,12 @@ export interface DailyReport {
   grossProfit: number;
 }
 
+export interface PaymentMethodRow {
+  method: string;
+  amount: number;
+  count: number;
+}
+
 /**
  * Yonetim panelinin ozet ekrani (/reports/dashboard). Sahibin "bugun nasil
  * gidiyor" sorusunu tek istekte cevaplar; takip ekranlari da buradan beslenir.
@@ -450,6 +456,12 @@ export interface DashboardReport {
     revenue: number;
     cafeRevenue: number;
     storeRevenue: number;
+    /** Cariye yazilan, henuz tahsil edilmemis satis (ciroya dahil degil) */
+    onAccount: number;
+    cafeOnAccount?: number;
+    storeOnAccount?: number;
+    /** Bugun tahsil edilen cari borc (ciroya dahil) */
+    collected: number;
     orders: number;
     guests: number;
     avgTicket: number;
@@ -464,7 +476,8 @@ export interface DashboardReport {
     avg7: { revenue: number; orders: number; guests: number; avgTicket: number };
   };
   hourly: Array<{ hour: number; revenue: number; orders: number }>;
-  byPaymentMethod: Array<{ method: string; amount: number; count: number }>;
+  byPaymentMethod: PaymentMethodRow[];
+  byPaymentMethodChannel?: { cafe: PaymentMethodRow[]; store: PaymentMethodRow[] };
   topProducts: Array<{ name: string; quantity: number; revenue: number }>;
   attention: {
     openOrders: number;
@@ -602,4 +615,25 @@ export interface AccountEntry {
 
 export interface CustomerAccountDetail extends CustomerAccount {
   entries: AccountEntry[];
+}
+
+/** Mutfak recete defterinde bir bilesen: tart hamuru, krema, kaplama sos... */
+export interface KitchenRecipeComponent {
+  title: string;
+  items: string[];
+  /** Bu bilesenin cikardigi adet: "12 adet" */
+  yield?: string | null;
+}
+
+/** Mutfak recete karti (/recipes) */
+export interface KitchenRecipe {
+  id: string;
+  name: string;
+  group: string;
+  components: KitchenRecipeComponent[];
+  steps: string[];
+  yieldNote: string | null;
+  note: string | null;
+  sortOrder: number;
+  active: boolean;
 }

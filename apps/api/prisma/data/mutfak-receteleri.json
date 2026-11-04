@@ -1,0 +1,2150 @@
+[
+  {
+    "name": "Polka",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Pate A Chox",
+        "items": [
+          "360 gr su",
+          "360 gr süt",
+          "280 gr tereyağ",
+          "440 gr un",
+          "640 gr yumurta"
+        ],
+        "yield": "35 adet"
+      },
+      {
+        "title": "Qrealin",
+        "items": [
+          "150 gr un",
+          "100 gr tereyağ",
+          "150 gr esmer şeker"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Prof. Sos",
+        "items": [
+          "1 kg süt",
+          "200 gr şeker",
+          "150 gr bitter çikolata",
+          "40 gr nişasta"
+        ],
+        "yield": "35 adet"
+      },
+      {
+        "title": "Prenses Krema",
+        "items": [
+          "1 kg cream patisserie",
+          "500 gr sıvı şanti",
+          "150 gr fildişi çikolata"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Kaplama Sos",
+        "items": [
+          "1 kg fildişi çikolata",
+          "300 gr kakao yağı",
+          "100 gr file fıstık"
+        ],
+        "yield": "24 adet"
+      }
+    ],
+    "steps": [
+      "Pate A Chox hamurunu 2'ye kesip kenardan yukarı doğru dairesel krema çıkıp ortasına prof sosa doğranmış çilek kapağını kapatıyoruz",
+      "Çırpılmış sıvı şanti ile düzleştirip kaplama sosla kaplayıp file fıstık serpiliyoruz",
+      "Üstüne çileği dikine kesip 1/4'ünü üstüne yerleştiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 0
+  },
+  {
+    "name": "Limonlu Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Limon Kreması",
+        "items": [
+          "400 gr limon suyu",
+          "270 gr pudra şekeri (limon suyuyla kaynatılır)",
+          "270 gr pudra şekeri (yumurtayla çırpılır)",
+          "670 gr yumurta",
+          "370 gr tereyağ",
+          "5 gr jelatin",
+          "Az pektin"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "İtalyan Mareng",
+        "items": [
+          "250 gr yumurta beyazı",
+          "500 gr toz şeker"
+        ],
+        "yield": "12 adet"
+      }
+    ],
+    "steps": [
+      "Pişmiş tart hamurunun içine sıfır olacak şekilde limon kreması",
+      "Üstüne İtalyan marengle süslüyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 1
+  },
+  {
+    "name": "Frambuaz Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Frambuaz Dolgu",
+        "items": [
+          "500 gr donuk frambuaz",
+          "100 gr şeker",
+          "40 gr mısır nişastası"
+        ],
+        "yield": "8 adet"
+      },
+      {
+        "title": "Prenses Krema",
+        "items": [
+          "600 gr cream patisserie",
+          "600 gr sıvı şanti",
+          "150 gr fildişi çikolata"
+        ],
+        "yield": "13 adet"
+      },
+      {
+        "title": "Kaplama Sos",
+        "items": [
+          "100 gr bitter çikolata",
+          "50 gr kakao yağı"
+        ],
+        "yield": "3 adet"
+      }
+    ],
+    "steps": [
+      "Pişmiş tart hamurunun içine frambuaz dolgu ile sıfırlıyoruz",
+      "Önceden dondurulmuş tart kalıbındaki prenses kremayı kaplama sosla kaplayıp",
+      "Tart'ın üstüne yerleştiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 2
+  },
+  {
+    "name": "Çilekli Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Çilek Dolgu",
+        "items": [
+          "500 gr donuk çilek",
+          "100 gr şeker",
+          "40 gr nişasta",
+          "200 gr doğranmış taze çilek",
+          "100 gr fildişi çikolata"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "White Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "400 gr fildişi çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "12 adet"
+      }
+    ],
+    "steps": [
+      "Çilek dolgu silikon kalıplara doldurup -18 °C'de donduruyoruz",
+      "White mousse'u kalıplara sıkıp ortasına donan çilek dolguları yerleştirip tekrar -18 °C'de donduruyoruz",
+      "Tart hamurunun içine çilek dolgu yarıya kadar",
+      "Diğer yarıya white mousse üst katmana dondurduğumuz çilek dolgulu kremayı yerleştirip gül deseni veriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 3
+  },
+  {
+    "name": "Pavlova",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "İtalyan Mareng",
+        "items": [
+          "250 gr yumurta beyazı",
+          "500 gr toz şeker",
+          "5 damla limon suyu",
+          "30 gr mısır nişastası"
+        ],
+        "yield": "15 adet"
+      },
+      {
+        "title": "Pavlova Krema",
+        "items": [
+          "1 kg cream patisserie",
+          "500 gr sıvı şanti",
+          "200 gr fildişi çikolata"
+        ],
+        "yield": "15 adet"
+      },
+      {
+        "title": "Meyveler",
+        "items": [
+          "Taze çilek",
+          "Taze frambuaz",
+          "Taze böğürtlen",
+          "Frenk üzümü"
+        ]
+      },
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un"
+        ],
+        "yield": "36 adet"
+      }
+    ],
+    "steps": [
+      "İtalyan marengi yapıp kalıplara torba yardımıyla sıkıyoruz 110 derecede fırında 60 dakika pişiriyoruz",
+      "Pişen bezelerin içine pavlova krema taze çilek sponge cake ekliyoruz",
+      "Üste tekrar pavlova krema sıkıp tropikal meyvelerle süslüyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 4
+  },
+  {
+    "name": "St. Honoré",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Pate A Chox",
+        "items": [
+          "360 gr su",
+          "360 gr süt",
+          "280 gr tereyağ",
+          "440 gr un",
+          "640 gr yumurta"
+        ],
+        "yield": "20 adet"
+      },
+      {
+        "title": "Qrealin",
+        "items": [
+          "150 gr un",
+          "100 gr tereyağ",
+          "150 gr esmer şeker"
+        ],
+        "yield": "9 adet"
+      },
+      {
+        "title": "Cream Patisserie",
+        "items": [
+          "1 kg süt",
+          "200 gr şeker",
+          "40 gr mısır nişastası",
+          "50 gr un",
+          "3 adet yumurta sarısı",
+          "100 gr tereyağ",
+          "100 gr karamel"
+        ],
+        "yield": "18 adet"
+      },
+      {
+        "title": "Karamel",
+        "items": [
+          "400 gr şeker",
+          "400 gr krema",
+          "200 gr gold çikolata",
+          "50 gr tereyağ"
+        ],
+        "yield": "30 adet"
+      },
+      {
+        "title": "Crunch",
+        "items": [
+          "100 gr bitter çikolata",
+          "100 gr krep kırığı"
+        ],
+        "yield": "2 adet"
+      }
+    ],
+    "steps": [
+      "Pate A Chox toplarının altına cream patisserie az miktarda tekrar karamel sıkıp cream patisserie ile dolduruyoruz",
+      "Crunch üstüne 3 top üçgen şeklinde yerleştirip 1 top da üstüne bırakıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 5
+  },
+  {
+    "name": "Amerana",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Pandispanya",
+        "items": [
+          "15 adet yumurta",
+          "750 gr un",
+          "500 gr şeker",
+          "20 gr kabartma tozu",
+          "125 gr emülgatör",
+          "300 gr su"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Savyeli",
+        "items": [
+          "5 adet yumurta",
+          "150 gr şeker",
+          "175 gr un",
+          "25 gr nişasta",
+          "5 gr vanilya",
+          "5 adet yumurta sarısı"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Şerbeti",
+        "items": [
+          "250 gr süt",
+          "250 gr sıvı şanti",
+          "100 gr şeker"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Prenses Krema",
+        "items": [
+          "1 kg fildişi ganaj",
+          "500 gr sıvı şanti"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Taze Meyveler",
+        "items": [
+          "Frambuaz",
+          "Böğürtlen",
+          "Yaban mersini",
+          "Taze çilek"
+        ]
+      },
+      {
+        "title": "Fildişi Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1250 gr fildişi çikolata",
+          "100 gr toz fındık"
+        ],
+        "yield": "36 adet"
+      },
+      {
+        "title": "Ruby Sos",
+        "items": [
+          "500 gr ruby çikolata",
+          "200 gr kakao yağı"
+        ]
+      }
+    ],
+    "steps": [
+      "Pandispanyayı 3 eşit parçaya kesiyoruz kalıba göre",
+      "Şerbetle ıslatıp kremasını ekliyoruz meyveleri serpiştirip",
+      "Tekrar kek koyup şerbetliyoruz tekrar krema ve meyve ekleyip 3 kekle kapatıp donduruyoruz",
+      "Donan pastayı dilimleyip meyveler kapanana kadar ruby sosa batırıyoruz üst kısmını kırmızı meyvelerle ve savyeli ile süslüyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 6
+  },
+  {
+    "name": "Krokan Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ",
+          "100 gr kakao"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Krokan",
+        "items": [
+          "250 gr tüm fındık",
+          "250 gr tüm badem",
+          "250 gr toz şeker"
+        ],
+        "yield": "15 adet"
+      },
+      {
+        "title": "Karamel",
+        "items": [
+          "400 gr şeker",
+          "400 gr krema",
+          "200 gr gold çikolata",
+          "50 gr tereyağ"
+        ],
+        "yield": "40 adet"
+      },
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "75 adet"
+      },
+      {
+        "title": "Bitter Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "300 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "24 adet"
+      }
+    ],
+    "steps": [
+      "Pişmiş tart hamurunun içine sponge cake ince",
+      "Üstüne bitter mousse karamel halka kesilmiş krokan"
+    ],
+    "yieldNote": null,
+    "sortOrder": 7
+  },
+  {
+    "name": "Limon Çello",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Limon Kreması",
+        "items": [
+          "400 gr limon suyu",
+          "270 gr pudra şekeri (limon suyuyla kaynatılır)",
+          "270 gr pudra şekeri (yumurtayla çırpılır)",
+          "670 gr yumurta",
+          "370 gr tereyağ",
+          "5 gr jelatin",
+          "Az pektin"
+        ],
+        "yield": "15 adet"
+      },
+      {
+        "title": "Tiramisu Cream",
+        "items": [
+          "1 kg cream patisserie",
+          "600 gr sıvı şanti",
+          "400 gr mascarpone",
+          "200 gr süt"
+        ],
+        "yield": "11 adet"
+      }
+    ],
+    "steps": [
+      "Çello cup'ın 1/4 tiramisu cream 1/4 limon krema",
+      "Geri kalan 2/4 tiramisu cream",
+      "Üstüne limon krema ile süsleme"
+    ],
+    "yieldNote": null,
+    "sortOrder": 8
+  },
+  {
+    "name": "Tiramisu Pasta",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "White Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "400 gr fildişi çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "16 adet"
+      },
+      {
+        "title": "Savyeli",
+        "items": [
+          "5 adet yumurta",
+          "150 gr şeker",
+          "175 gr un",
+          "25 gr nişasta",
+          "5 gr vanilya",
+          "5 adet yumurta sarısı"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "36 adet"
+      },
+      {
+        "title": "Şerbeti",
+        "items": [
+          "Espresso 2 shot",
+          "100 gr su",
+          "40 gr şeker"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Püskürtme Sos",
+        "items": [
+          "500 gr bitter çikolata",
+          "250 gr kakao yağı"
+        ],
+        "yield": "24 adet"
+      }
+    ],
+    "steps": [
+      "White mousse silikon kalıba sıkıyoruz ortasını açıp savyeli'yi şerbete batırıp ortasına yerleştiriyoruz",
+      "White mousse ile kapatıp sponge cake koyup donduruyoruz dondurucudan çıkan kalıpları püskürtme kaplıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 9
+  },
+  {
+    "name": "Tiramisu Cup",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tiramisu Cream",
+        "items": [
+          "1 kg cream patisserie",
+          "600 gr sıvı şanti",
+          "400 gr mascarpone",
+          "200 gr süt"
+        ],
+        "yield": "9 adet"
+      },
+      {
+        "title": "Savyeli",
+        "items": [
+          "5 adet yumurta",
+          "150 gr şeker",
+          "175 gr un",
+          "25 gr nişasta",
+          "5 gr vanilya",
+          "5 adet yumurta sarısı"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Süsleme",
+        "items": [
+          "5 gr kakao"
+        ],
+        "yield": "1 adet"
+      },
+      {
+        "title": "Şerbeti",
+        "items": [
+          "Espresso 2 shot",
+          "100 gr su",
+          "40 gr şeker"
+        ],
+        "yield": "6 adet"
+      }
+    ],
+    "steps": [
+      "Cup'ın 2/4'ü tiramisu cream",
+      "1/4 savyeli şerbetlenmiş",
+      "1/4 tiramisu cream",
+      "Düzleştirdikten sonra kakao eliyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 10
+  },
+  {
+    "name": "Snickers",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Karamel",
+        "items": [
+          "400 gr şeker",
+          "400 gr krema",
+          "200 gr gold çikolata",
+          "50 gr tereyağ"
+        ],
+        "yield": "16 adet"
+      },
+      {
+        "title": "Yer Fıstığı",
+        "items": [
+          "500 gr kabuğu soyulmuş yer fıstığı"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Kaplama Sos",
+        "items": [
+          "1 kg bitter çikolata",
+          "400 gr kakao yağı"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Gold Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "350 gr gold çikolata",
+          "400 gr sıvı şanti"
+        ],
+        "yield": "12 adet"
+      }
+    ],
+    "steps": [
+      "1 kat sponge cake üstüne gold krema",
+      "Krema üstüne karamel bol olacak şekilde torba yardımıyla sıkıyoruz",
+      "Üstte kalan boş alana tuzsuz yer fıstığı dondurucuda dondurduktan sonra dilimleyip bitter sosa batırıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 11
+  },
+  {
+    "name": "Sacher Cake",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Frambuaz Dolgu",
+        "items": [
+          "500 gr donuk frambuaz",
+          "100 gr şeker",
+          "40 gr mısır nişastası"
+        ]
+      },
+      {
+        "title": "Bitter Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg bitter çikolata"
+        ]
+      },
+      {
+        "title": "Sacher Sos",
+        "items": [
+          "1 kg bitter çikolata",
+          "250 gr kakao yağı"
+        ]
+      }
+    ],
+    "steps": [
+      "1 kat sponge cake üstüne ganaj",
+      "Ganaj donduktan sonra frambuaz dolgu üstüne sponge cake üste tekrar ganaj tekrar dolaba",
+      "Ganaj donduktan sonra üste tekrar frambuaz dolgu sıkıp kekle kapatıyoruz donduktan sonra üstüne komple kaplayacak şekilde Sacher sos döküp kaplıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 12
+  },
+  {
+    "name": "Paris Brest",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Pate A Chox",
+        "items": [
+          "360 gr su",
+          "360 gr süt",
+          "280 gr tereyağ",
+          "440 gr un",
+          "640 gr yumurta"
+        ],
+        "yield": "60 adet"
+      },
+      {
+        "title": "Qrealin",
+        "items": [
+          "150 gr un",
+          "100 gr tereyağ",
+          "150 gr esmer şeker"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Cream Patisserie",
+        "items": [
+          "1 kg süt",
+          "200 gr şeker",
+          "40 gr mısır nişastası",
+          "50 gr un",
+          "3 adet yumurta sarısı",
+          "100 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Fıstıklı Dolgu",
+        "items": [
+          "250 gr tereyağ",
+          "180 gr sıvı şanti",
+          "75 gr şeker",
+          "60 gr bal",
+          "400 gr fildişi çikolata",
+          "350 gr toz fıstık"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Süsleme İçin",
+        "items": [
+          "20 gr file fıstık"
+        ],
+        "yield": "1 adet"
+      }
+    ],
+    "steps": [
+      "Pate A Chox hamurunu 2'ye kesip altına fıstıklı dolgu ile sıfırlıyoruz üstüne dişli duy yardımıyla fıstıklı hazırladığımız kremayı sıkıp tekrar fıstıklı dolgu geçip kapağını file fıstığa beleyip kapatıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 13
+  },
+  {
+    "name": "Opera",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Krepli Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg bitter çikolata",
+          "500 gr krep kırığı"
+        ]
+      },
+      {
+        "title": "Kahve",
+        "items": [
+          "84 gr kahve",
+          "600 gr süt",
+          "Cappuccino"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Opera Krema",
+        "items": [
+          "600 gr cream patisserie",
+          "600 gr sıvı şanti",
+          "150 gr fildişi çikolata"
+        ],
+        "yield": "12 adet"
+      }
+    ],
+    "steps": [
+      "Sponge cake'i sütlü kahve ile ıslatıp krepli ganajı ince şekilde sürüyoruz",
+      "Üstüne opera krema tekrar sponge cake kahve şurubuyla ıslatıp krepli ganajı ince şekilde sürüyoruz üstüne opera krema tekrar sponge cake koyup donduruyoruz",
+      "Dondurucudan çıktıktan sonra sade ganaj döküp dilimliyoruz",
+      "Süsleme için sütlü küvertür çikolatayı silpad'a döküp palet bıçağıyla ince şekilde yayıyoruz dondurucuda dondurup parçalar hâlinde süslüyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 14
+  },
+  {
+    "name": "Medovik",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Ballı Kek",
+        "items": [
+          "1 kg tereyağ",
+          "800 gr şeker",
+          "200 gr bal",
+          "35 gr karbonat",
+          "550 gr yumurta",
+          "1200 gr un",
+          "10 gr toz tarçın"
+        ]
+      },
+      {
+        "title": "Medovik Krema",
+        "items": [
+          "1500 gr sıvı şanti",
+          "500 gr fildişi çikolata"
+        ]
+      }
+    ],
+    "steps": [
+      "Tereyağını ocakta ısıtmadan eritiyoruz",
+      "Erimiş tereyağına toz şekeri ilave edip homojen hal alana kadar çırpıyoruz",
+      "Sonrasında balı ekliyoruz bal homojen dağıldıktan sonra karbonatı ekleyip lotus kreması rengine gelene kadar karıştırıyoruz",
+      "İstediğimiz rengi elde ettikten sonra ocaktan alıp soğumaya bırakıyoruz",
+      "Soğuyan karışıma önce yumurtaları ekliyoruz daha sonra unla tarçını harmanlayıp karışıma ekliyoruz",
+      "Silpadlara 250 gr alıp palet bıçağı yardımıyla yayıyoruz",
+      "Yaydığımız kekleri 180 derecede 5 dakika sonra tepsileri çevirip 2 dakika daha pişiriyoruz",
+      "Fırından çıkan kekleri soğumadan hemen kalıplara göre kesiyoruz",
+      "Sıvı şantiyi %75 çırpıp içine spatula yardımıyla eritilmiş fildişi çikolatayı ekliyoruz",
+      "Kalıplara 1 kek 1 krema krema ince olmak şartıyla kalıp boyuna ulaşana kadar devam ediyoruz",
+      "En son kalan kekleri öğütücüde un haline getirip elekle her yerini kapatacak şekilde eliyoruz",
+      "Dondurucuda 1 saat dinlendikten sonra dilimleyip servise hazır hale getiriyoruz"
+    ],
+    "yieldNote": "12 adet",
+    "sortOrder": 15
+  },
+  {
+    "name": "Noel Sarma",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Noel Kek",
+        "items": [
+          "500 gr yumurta beyazı",
+          "400 gr şeker",
+          "100 gr un",
+          "200 gr çekilmiş çikolata"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Noel Krema",
+        "items": [
+          "1 kg cream patisserie",
+          "500 gr sıvı şanti"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "İç Malzemeler",
+        "items": [
+          "Taze mevsimsel meyveler"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurta beyazını 9 dakika mikser yardımıyla çırpıyoruz sonrasında azar azar toz şeker ekliyoruz",
+      "Toz şekeri eridikten sonra un ve çikolatayı ekleyip köpüğü söndürmeden spatula yardımıyla karıştırıyoruz",
+      "175 derecede 20 dakika pişirip",
+      "Soğuduktan sonra kremayı sürüp meyveleri attıktan sonra rulo şeklinde sarıyoruz",
+      "1 saat dondurucuda dinlendirip dilimliyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 16
+  },
+  {
+    "name": "Zigana Pasta",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Sponge Cake",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un",
+          "750 gr sıvı yağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Bitter Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg bitter çikolata"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Krokan",
+        "items": [
+          "250 gr tüm fındık",
+          "250 gr tüm badem",
+          "250 gr toz şeker",
+          "3 damla limon suyu",
+          "25 gr tereyağ"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Sütlü Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg sütlü çikolata"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Zigana Krema",
+        "items": [
+          "210 gr süt",
+          "10 gr yaprak jelatin",
+          "350 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "12 adet"
+      }
+    ],
+    "steps": [
+      "Sponge cake üstüne ganaj döküyoruz kırılmış krokan atıyoruz",
+      "Üstüne Zigana krema tekrar kek",
+      "Üstüne bitter ganaj kırılmış krokan, Zigana krema tekrar sponge cake kapatıyoruz",
+      "1 saat dondurucuda dinlendirip üstüne sütlü ganaj döküp dilimleyip servis ediyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 17
+  },
+  {
+    "name": "Ruffels Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Ruffels Krema",
+        "items": [
+          "1200 gr süt",
+          "100 gr şeker",
+          "700 gr bitter çikolata",
+          "300 gr sütlü çikolata",
+          "100 gr tereyağ",
+          "1 adet portakal kabuğu"
+        ],
+        "yield": "24 adet"
+      },
+      {
+        "title": "Fındık Badem Pralin",
+        "items": [
+          "250 gr tüm badem",
+          "250 gr tüm fındık",
+          "250 gr pudra şekeri"
+        ],
+        "yield": "20 adet"
+      },
+      {
+        "title": "Bitter Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "350 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "36 adet"
+      }
+    ],
+    "steps": [
+      "Tart hamurunun içine fındık badem pralin yarıya kadar diğer yarıya Ruffels krema",
+      "Üstüne süsleme için bitter mousse ve kakao ele"
+    ],
+    "yieldNote": null,
+    "sortOrder": 18
+  },
+  {
+    "name": "Tower",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Pate A Chox",
+        "items": [
+          "360 gr su",
+          "360 gr süt",
+          "280 gr tereyağ",
+          "440 gr un",
+          "640 gr yumurta"
+        ],
+        "yield": "20 adet"
+      },
+      {
+        "title": "Bitter Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "350 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "20 adet"
+      },
+      {
+        "title": "Taze Meyve",
+        "items": [
+          "Taze çilek"
+        ]
+      },
+      {
+        "title": "Kaplama Sos",
+        "items": [
+          "1 kg bitter çikolata",
+          "400 gr kakao yağı"
+        ],
+        "yield": "15 adet"
+      },
+      {
+        "title": "Crunch",
+        "items": [
+          "100 gr bitter çikolata",
+          "100 gr krep kırığı"
+        ],
+        "yield": "2 adet"
+      },
+      {
+        "title": "Prof. Sos",
+        "items": [
+          "1 kg süt",
+          "200 gr şeker",
+          "150 gr bitter çikolata",
+          "40 gr nişasta"
+        ],
+        "yield": "20 adet"
+      }
+    ],
+    "steps": [
+      "Crunch üstüne bitter mousse ortasına tüm çilek çilek üstüne prof. sos",
+      "Profiterolleri dizip üstüne kaplama sos ve kenarına pirinç fındık dönüyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 19
+  },
+  {
+    "name": "Egzotik Tart",
+    "group": "Pasta & Tatlı",
+    "components": [
+      {
+        "title": "Tart Hamuru",
+        "items": [
+          "500 gr un",
+          "250 gr pudra şekeri",
+          "2 adet yumurta",
+          "Az vanilya",
+          "250 gr tereyağ"
+        ],
+        "yield": "12 adet"
+      },
+      {
+        "title": "Fıstıklı Dolgu",
+        "items": [
+          "250 gr tereyağ",
+          "180 gr sıvı şanti",
+          "75 gr şeker",
+          "60 gr bal",
+          "400 gr fildişi çikolata",
+          "350 gr toz fıstık"
+        ],
+        "yield": "18 adet"
+      },
+      {
+        "title": "Bitter Ganaj",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg bitter ganaj"
+        ],
+        "yield": "30 adet"
+      },
+      {
+        "title": "Bitter Mousse",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "350 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ],
+        "yield": "30 adet"
+      }
+    ],
+    "steps": [
+      "Tart hamuru içine %75 fıstıklı dolgu",
+      "%25 bitter ganaj",
+      "Süsleme için bitter mousse ve file fıstık"
+    ],
+    "yieldNote": null,
+    "sortOrder": 20
+  },
+  {
+    "name": "Biscotti",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg un",
+          "600 gr şeker",
+          "25 gr kabartma tozu",
+          "5 gr karbonat",
+          "5 adet yumurta",
+          "300 gr su",
+          "250 gr tüm badem",
+          "250 gr tüm fındık",
+          "100 gr tüm fıstık",
+          "200 gr yaban mersini",
+          "100 gr kırık bitter çikolata",
+          "100 gr kakao"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri yoğurup",
+      "Uzun fitiller yapıp",
+      "160 derecede 20-25 dakika pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 3180 gr ÷ 200 gr = 15,9 adet",
+    "sortOrder": 0
+  },
+  {
+    "name": "Fıstıklı Cookie",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "500 gr un",
+          "500 gr toz şeker",
+          "500 gr tereyağ",
+          "500 gr toz fıstık",
+          "5 gr karbonat",
+          "5 gr kabartma tozu"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri mikserde yoğurup 90 gr yumaklar yapıyoruz",
+      "Her 90 gr yumakların ortasını açıp 40 gr Nutella sıkıp kapatıyoruz",
+      "Tart kalıpları içinde 175 derecede 9 dakika pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 2010 gr ÷ 90 gr = 22,3 adet",
+    "sortOrder": 1
+  },
+  {
+    "name": "Greçka Cips",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr yumurta beyazı",
+          "4 gr tuz",
+          "100 gr toz fındık",
+          "75 gr karabuğday unu",
+          "3 gr zerdeçal",
+          "30 gr zeytinyağı"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurta beyazını kabartıyoruz",
+      "Diğer malzemeleri kabaran karışıma ekleyip spatula yardımıyla yediriyoruz",
+      "175 derecede kuruyana kadar pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 462 gr ÷ 100 gr = 4,6 adet",
+    "sortOrder": 2
+  },
+  {
+    "name": "Portakallı Kurabiye",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr tereyağ",
+          "250 gr pudra şekeri",
+          "3 adet portakal",
+          "3 adet yumurta",
+          "250 gr un",
+          "50 gr nişasta"
+        ]
+      }
+    ],
+    "steps": [
+      "Tereyağı ve pudra şekerini kabarana kadar çırpıyoruz",
+      "Sonra portakal kabuğunu ekliyoruz",
+      "Nişasta ve unu harmanlıyoruz",
+      "Portakalların suyunu alıyoruz",
+      "Kabarmış karışıma az yumurta az portakal suyu az da unlu nişasta verip spatula yardımıyla karıştırıyoruz",
+      "3 seferde bunları yedirip sıkma torbasıyla silpadlı tepsilere sıkıyoruz"
+    ],
+    "yieldNote": "Toplam 1250 gr ÷ 150 gr = 8,3 adet",
+    "sortOrder": 3
+  },
+  {
+    "name": "Japones",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr yumurta beyazı",
+          "180 gr toz şeker",
+          "160 gr toz fındık",
+          "40 gr un",
+          "80 gr nişasta"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurta beyazını kabartıyoruz",
+      "Toz şekeri azar azar ekliyoruz",
+      "Toz fındık un ve nişastayı harmanlayıp karışıma spatula yardımıyla yediriyoruz"
+    ],
+    "yieldNote": "Toplam 1010 gr ÷ 120 gr = 8,4 adet",
+    "sortOrder": 4
+  },
+  {
+    "name": "Peppercoco",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "600 gr un",
+          "200 gr şeker",
+          "160 gr tereyağ",
+          "100 gr baklava şerbeti",
+          "100 gr pekmez",
+          "2 gr tuz",
+          "12 gr karbonat",
+          "80 gr su",
+          "3 gr toz karanfil",
+          "Az toz zencefil"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri bir arada yoğurup dolaba kaldırıyoruz",
+      "1 gün sonra çıkarıp tekrar yoğurup merdane ile ince bir şekilde açıp kupatlarla kesiyoruz"
+    ],
+    "yieldNote": "Toplam 1259 gr ÷ 170 gr = 7,4 adet",
+    "sortOrder": 5
+  },
+  {
+    "name": "Scones",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "500 gr un",
+          "250 gr tereyağ",
+          "100 gr sıvı yağ",
+          "75 gr yoğurt",
+          "50 gr şeker",
+          "12 gr tuz",
+          "1 adet yumurta",
+          "15 gr kabartma tozu",
+          "100 gr beyaz peynir (iç dolgu için)"
+        ]
+      }
+    ],
+    "steps": [
+      "Tereyağı ocakta eritiyoruz",
+      "İçine sıvı yağ ve yoğurt ekliyoruz",
+      "Yumurta ekliyoruz",
+      "Diğer malzemeleri ekleyip yoğuruyoruz",
+      "Yoğurduktan sonra streçleyip dolapta dinlendiriyoruz donduktan sonra 35 gr bölüp içine beyaz peynir koyuyoruz",
+      "Üstüne yumurta sarısı sürüp susam atıyoruz",
+      "180 derecede kızarana kadar pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 1152 gr ÷ 160 gr = 7,2 adet",
+    "sortOrder": 6
+  },
+  {
+    "name": "Karabuğday Poğaça",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "2 adet yumurta beyazı",
+          "25 gr zeytinyağı",
+          "75 gr tereyağ",
+          "100 gr yoğurt",
+          "10 gr karbonat",
+          "225 gr karabuğday unu",
+          "1 bağ dereotu",
+          "1 bağ maydanoz",
+          "200 gr ceviz",
+          "500 gr lor peyniri",
+          "10 gr kabartma tozu"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri tartıp yoğuruyoruz",
+      "Hazır olan hamuru 40 gr bezeleyip şekil veriyoruz üstüne yumurta sarısı sürüp yüzü kızarana kadar pişiriyoruz",
+      "180 derecede fırında pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 1425 gr ÷ 140 gr = 10,2 adet",
+    "sortOrder": 7
+  },
+  {
+    "name": "Grisini",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg un",
+          "20 gr tuz",
+          "30 gr şeker",
+          "60 gr tereyağ",
+          "60 gr zeytinyağı",
+          "100 gr toz permesan",
+          "5 gr yaş maya",
+          "5 gr kabartma tozu",
+          "600 gr su"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri yoğurup +4 °C dolaba kaldırıyoruz",
+      "Bir gün sonra 10 gr kesip uzatıyoruz 160 derecede kuruyana kadar pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 1880 gr ÷ 120 gr = 15,7 adet",
+    "sortOrder": 8
+  },
+  {
+    "name": "Pekmezli Çay Kurabiye (Tereyağlı)",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg un",
+          "140 gr toz şeker",
+          "300 gr pudra şekeri",
+          "100 gr kakao",
+          "50 gr pekmez",
+          "250 gr süt",
+          "500 gr tereyağ",
+          "5 gr vanilya",
+          "10 gr kabartma tozu",
+          "5 gr karbonat",
+          "300 gr tüm fıstık"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri mikser yardımıyla yoğuruyoruz",
+      "Hazır olan hamuru uzun fitiller yapıp dondurucuya atıyoruz",
+      "Donan hamurları bıçakla kesip tepsilere dizip 170 derecede pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 2660 gr ÷ 100 gr = 26,6 adet",
+    "sortOrder": 9
+  },
+  {
+    "name": "American Cookie",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "3 adet yumurta",
+          "250 gr şeker",
+          "450 gr bitter çikolata",
+          "80 gr fildişi çikolata",
+          "100 gr tereyağ",
+          "150 gr un",
+          "10 gr kabartma tozu",
+          "75 gr ceviz"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurta ve şekeri mareng yapıyoruz",
+      "Tereyağını ocakta eritip bitter çikolatadan 350 gr içine atıyoruz",
+      "Un kabartma tozu ceviz fildişi çikolata ve kalan bitter çikolatalı doğrayıp harmanlıyoruz",
+      "Mareng hazır olduğunda önce ganaj sonra kuru malzemeleri ekleyip spatula yardımıyla yediriyoruz",
+      "Karışım hazır olduğunda 30 dakika dinlendirip 90 gr yumak yapıp 175 derecede 8-9 dakika pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 1265 gr ÷ 90 gr = 14,1 adet",
+    "sortOrder": 10
+  },
+  {
+    "name": "Kahveli Cookie",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "500 gr un",
+          "150 gr pudra şekeri",
+          "150 gr toz fındık",
+          "350 gr tereyağ",
+          "30 gr nescafe",
+          "10 gr kabartma tozu",
+          "5 gr karbonat",
+          "2 adet yumurta sarısı",
+          "100 gr bitter çikolata",
+          "75 gr doğranmış fındık",
+          "75 gr doğranmış badem"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri tartıp yoğuruyoruz en son çikolatayı ekleyip alıyoruz 90 gr yumaklar yapıp",
+      "Tart kalıbına basıyoruz",
+      "170 derecede 9 dakika pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 1485 gr ÷ 90 gr = 16,5 adet",
+    "sortOrder": 11
+  },
+  {
+    "name": "Karamelli Cookie",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "425 gr tereyağ",
+          "250 gr toz şeker",
+          "250 gr pudra şekeri",
+          "250 gr esmer şeker",
+          "125 gr yumurta",
+          "60 gr yumurta sarısı",
+          "700 gr un",
+          "5 gr tuz",
+          "12 gr karbonat",
+          "125 gr doğranmış fındık",
+          "125 gr doğranmış badem"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri mikser yardımıyla yoğurup 90 gr yumaklar haline getiriyoruz",
+      "Tart kalıplarına basıp 175 derecede 9 dakika pişiriyoruz"
+    ],
+    "yieldNote": "Toplam 2327 gr ÷ 90 gr = 25,9 adet",
+    "sortOrder": 12
+  },
+  {
+    "name": "Karabuğday Kıtır",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "700 gr file fındık",
+          "1 kg ay çekirdeği",
+          "550 gr keten tohumu",
+          "65 gr yulaf",
+          "1200 gr susam",
+          "60 gr tuz",
+          "650 gr karabuğday unu",
+          "2250 gr su",
+          "200 gr yaban mersini"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 6675 gr ÷ 200 gr = 33,4 adet",
+    "sortOrder": 13
+  },
+  {
+    "name": "Pekmezli Çay Kurabiye (Alba Yağlı)",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg un",
+          "140 gr şeker",
+          "300 gr pudra şekeri",
+          "100 gr kakao",
+          "50 gr pekmez",
+          "250 gr süt",
+          "500 gr alba yağ",
+          "5 gr vanilya",
+          "10 gr kabartma tozu",
+          "5 gr karbonat",
+          "300 gr tüm fıstık"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 2500 gr ÷ 100 gr = 25 adet",
+    "sortOrder": 14
+  },
+  {
+    "name": "Selanik Gevreği",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "10 adet yumurta",
+          "450 gr toz şeker",
+          "600 gr un",
+          "15 gr kabartma tozu",
+          "200 gr bütün fıstık",
+          "300 gr bütün fındık",
+          "300 gr bütün badem",
+          "150 gr kuru üzüm"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 2650 gr ÷ 150 gr = 17,7 paket",
+    "sortOrder": 15
+  },
+  {
+    "name": "Çıtır Top",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1500 gr un",
+          "40 gr tuz",
+          "50 gr kabartma tozu",
+          "300 gr sıvı yağ",
+          "350 gr alba yağ",
+          "10 adet yumurta sarısı",
+          "35 gr sirke",
+          "220 gr tereyağ",
+          "220 gr şeker"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 2965 gr ÷ 120 gr = 24,7 adet",
+    "sortOrder": 16
+  },
+  {
+    "name": "Çekirdekli Galeta",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "600 gr un",
+          "10 gr tuz",
+          "20 gr yaş maya",
+          "30 gr şeker",
+          "200 gr tereyağ",
+          "300 gr süt",
+          "400 gr ay çekirdeği"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 1560 gr ÷ 100 gr = 15,6 adet",
+    "sortOrder": 17
+  },
+  {
+    "name": "Kuruyemişli Kraker",
+    "group": "Atıştırmalık & Kasa Önü",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "300 gr su",
+          "150 gr tereyağ",
+          "500 gr toz şeker",
+          "750 gr tam buğday unu",
+          "10 gr karbonat",
+          "10 gr tarçın",
+          "100 gr kabak çekirdeği içi",
+          "100 gr file fındık",
+          "100 gr tüm fıstık",
+          "100 gr yaban mersini kurusu",
+          "150 gr tüm badem",
+          "150 gr tüm fındık"
+        ]
+      }
+    ],
+    "steps": [],
+    "yieldNote": "Toplam 2420 gr ÷ 170 gr = 14,2 adet",
+    "sortOrder": 18
+  },
+  {
+    "name": "Sponge Cake",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "625 gr yumurta",
+          "500 gr şeker",
+          "15 gr kabartma tozu",
+          "100 gr kakao",
+          "250 gr un"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri miksere alıp 8 dakika çırpıyoruz",
+      "175 derecede 15-16 dakika pişiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 0
+  },
+  {
+    "name": "Frambuaz Dolgu",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "500 gr donuk frambuaz",
+          "100 gr şeker",
+          "40 gr nişasta",
+          "Az pektin"
+        ]
+      }
+    ],
+    "steps": [
+      "Frambuaz ve şekeri ocakta kaynatıp nişastayı süpye olarak verip",
+      "Kaynatmaya devam ediyoruz",
+      "En son pektin verip",
+      "Blender'dan geçiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 1
+  },
+  {
+    "name": "Bitter Ganaj",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg sıvı şanti",
+          "1 kg bitter çikolata"
+        ]
+      }
+    ],
+    "steps": [
+      "Sıvı şantiyi ocakta ısıtıyoruz",
+      "Kaynama noktasına gelince ocaktan alıp",
+      "Bitter çikolata veriyoruz çikolata eriyince oda ısısında bekletip dolaba kaldırıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 2
+  },
+  {
+    "name": "Fındık Badem Pralin",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr zarlı fındık",
+          "250 gr tüm badem",
+          "250 gr pudra şekeri",
+          "Az ayçiçek yağı"
+        ]
+      }
+    ],
+    "steps": [
+      "Fındık ve bademi fırında kavuruyoruz",
+      "Kavrulmuş badem ve fındığı öğütücü makinesinde pudra şekeri ile pralin kıvamına gelene kadar çekiyoruz",
+      "Çok sert olması durumunda az ayçiçek yağı ekliyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 3
+  },
+  {
+    "name": "Crunch",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "100 gr bitter çikolata",
+          "100 gr krep kırığı"
+        ]
+      }
+    ],
+    "steps": [
+      "Bitter çikolatayı eritip",
+      "Krep kırığı ekliyoruz",
+      "Tart kalıplarına ince bir şekilde basıp donduruyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 4
+  },
+  {
+    "name": "Gold Mousse",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "400 gr gold çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ]
+      }
+    ],
+    "steps": [
+      "Sütü ocakta kaynatıyoruz sonra önceden soğuk suda ıslanmış yaprak jelatin ekliyoruz",
+      "Yaprak jelatin homojen dağıldıktan sonra gold çikolata ekleyip soğumaya bırakıyoruz",
+      "Soğuyan karışıma çırpılmış şantiyi ekleyip çırpma teliyle karıştırıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 5
+  },
+  {
+    "name": "Karamel",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "400 gr şeker",
+          "400 gr krema",
+          "200 gr gold çikolata",
+          "50 gr tereyağ"
+        ]
+      }
+    ],
+    "steps": [
+      "Şekerin yarısını ocağa alıyoruz erimeye başlayınca diğer yarısını yavaş yavaş ekliyoruz",
+      "Şeker karamel rengini alınca ısıtılmış kremayı azar azar karıştırarak yediriyoruz",
+      "Kremayı bitirdikten sonra çikolata ve tereyağını ekleyip blender'da istediğimiz rengi elde edene kadar çekiyoruz ortalama 3-4 dakika",
+      "Sonra kontakt streç çekip soğumaya alıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 6
+  },
+  {
+    "name": "Pandispanya",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "15 adet yumurta",
+          "750 gr un",
+          "500 gr şeker",
+          "20 gr kabartma tozu",
+          "125 gr emülgatör",
+          "300 gr su"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri miksere alıp 6 dakika çırpıyoruz",
+      "175 derecede 30-35 dakika pişiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 7
+  },
+  {
+    "name": "Savyeli",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "5 adet yumurta",
+          "150 gr şeker",
+          "175 gr un",
+          "25 gr nişasta",
+          "5 gr vanilya",
+          "5 adet yumurta sarısı"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurtaların beyazını mikserde kabarana kadar çırpıyoruz",
+      "Sonrasında toz şeker ekliyoruz",
+      "Şeker eridikten sonra yumurta sarılarını ekleyip",
+      "Un nişasta ve vanilyayı ekleyip spatula yardımıyla yediriyoruz sıkma torbasına alıp parmak şeklinde silpadlı tepsilere sıkıyoruz",
+      "180 derecede kızarana kadar pişiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 8
+  },
+  {
+    "name": "Pate A Chox",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "360 gr su",
+          "360 gr süt",
+          "280 gr tereyağ",
+          "440 gr un",
+          "640 gr yumurta"
+        ]
+      }
+    ],
+    "steps": [
+      "Süt su tereyağ tuz ve şeker ocakta kaynat",
+      "Kaynayan karışımı altı kısık ateşte ununu ekleyip pürüzsüz bir yapı elde edene kadar haşlıyoruz sonra soğumaya bırakıyoruz",
+      "Soğuyan hamura yumurtaları azar azar 3-4 seferde yediriyoruz yumurtalar bittikten sonra çok az sade soda ekleyip",
+      "Torbayla silpadlı tepsilere şekil veriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 9
+  },
+  {
+    "name": "Qrealin",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "150 gr un",
+          "100 gr tereyağ",
+          "150 gr esmer şeker"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri mikserde yoğurup ince bir şekilde merdane yardımıyla açıp dondurucuda dondurup yapacağımız ürüne göre şekillendiriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 10
+  },
+  {
+    "name": "Krokan",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr tüm badem",
+          "250 gr tüm fındık",
+          "250 gr toz şeker"
+        ]
+      }
+    ],
+    "steps": [
+      "Toz şekeri ocakta karamelize edip",
+      "Badem ve fındığı fırında kavurup",
+      "Şekerle birleştiriyoruz",
+      "Sonra silpada alıp yayıyoruz",
+      "Oda ısısında beklemeye alıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 11
+  },
+  {
+    "name": "Bitter Mousse",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "400 gr bitter çikolata",
+          "400 gr %75 çırpılmış şanti"
+        ]
+      }
+    ],
+    "steps": [
+      "Sütü ocakta kaynatıyoruz",
+      "Kaynayan süte yaprak jelatini ekliyoruz",
+      "Homojen dağıldıktan sonra",
+      "Çikolatayı ekliyoruz",
+      "Karışım soğuduktan sonra",
+      "%75 çırpılmış şantiyi çırpma teli yardımıyla yediriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 12
+  },
+  {
+    "name": "Prenses Krema",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg sıvı şanti",
+          "1250 gr fildişi çikolata",
+          "100 gr toz fıstık",
+          "30 gr fıstık özü",
+          "10 gr file fıstık"
+        ]
+      }
+    ],
+    "steps": [
+      "Sıvı şantiyi ocakta kaynatıyoruz",
+      "Kaynayan şantinin içine fildişi çikolata ekliyoruz çikolata eriyince",
+      "Fıstık fıstık özü",
+      "File fıstık atıyoruz soğumaya bırakıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 13
+  },
+  {
+    "name": "Tart Hamuru",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1350 gr un",
+          "500 gr tereyağ",
+          "500 gr alba yağ",
+          "500 gr pudra şekeri",
+          "275 gr toz fındık",
+          "150 gr yumurta sarısı",
+          "1 gr tuz"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri mikserde alıp yoğuruyoruz pürüzsüz bir kıvam alınca hamur hazır demektir"
+    ],
+    "yieldNote": null,
+    "sortOrder": 14
+  },
+  {
+    "name": "Ruffels Krema",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1200 gr süt",
+          "100 gr şeker",
+          "700 gr bitter çikolata",
+          "300 gr sütlü çikolata",
+          "100 gr tereyağ",
+          "1 adet portakal kabuğu"
+        ]
+      }
+    ],
+    "steps": [
+      "Süt şeker tereyağ portakal kabuğu ocakta kaynatıyoruz",
+      "Kaynayan karışıma bitter ve sütlü çikolata ekleyip eritiyoruz",
+      "Blender ile 10 dakika çekiyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 15
+  },
+  {
+    "name": "White Mousse",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "210 gr süt",
+          "15 gr yaprak jelatin",
+          "400 gr fildişi çikolata",
+          "400 gr çırpılmış şanti"
+        ]
+      }
+    ],
+    "steps": [
+      "Sütü ocakta kaynatıyoruz",
+      "Önceden ıslanmış yaprak jelatini ekleyip homojen dağılana kadar karıştırıyoruz",
+      "Çikolatayı ekleyip eritiyoruz soğumaya bırakıyoruz",
+      "Soğuyan karışıma %75 çırpılmış şanti ekliyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 16
+  },
+  {
+    "name": "Limon Kreması",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "400 gr limon suyu",
+          "270 gr pudra şekeri",
+          "270 gr pudra şekeri",
+          "670 gr yumurta",
+          "370 gr tereyağ",
+          "5 gr yaprak jelatin",
+          "Az pektin"
+        ]
+      }
+    ],
+    "steps": [
+      "Limon suyu ve pudra şekerini kaynatıyoruz",
+      "Yumurta ve pudra şekerini çırpma teliyle çırpıyoruz",
+      "Kaynayan limonlu karışımı yavaş yavaş yumurtalı karışıma ekliyoruz",
+      "Sonra ocağa alıp kaynatıyoruz kaynayana kadar çırpma işlemine devam ediyoruz",
+      "2-3 dakika kaynattıktan sonra tereyağını azar azar ekliyoruz en son jelatin ve pektini ekliyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 17
+  },
+  {
+    "name": "İtalyan Mareng",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr yumurta beyazı",
+          "500 gr toz şeker"
+        ]
+      }
+    ],
+    "steps": [
+      "Yumurta beyazı ve şekeri benmari usulü eriyene kadar çırpıyoruz",
+      "Şeker eridikten sonra mikserde 9 dakika çırpıyoruz",
+      "9 dakika sonra marengimiz hazır istediğimiz şekli veriyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 18
+  },
+  {
+    "name": "Prof. Sos",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "1 kg süt",
+          "50 gr un",
+          "35 gr kakao",
+          "150 gr şeker",
+          "100 gr bitter çikolata"
+        ]
+      }
+    ],
+    "steps": [
+      "Bütün malzemeleri tartıp ocakta kaynayana kadar karıştırıyoruz",
+      "Kaynayınca çikolatayı ekleyip eriyene kadar karıştırıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 19
+  },
+  {
+    "name": "Egzotik Krema",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr tereyağ",
+          "180 gr sıvı şanti",
+          "75 gr şeker",
+          "60 gr bal",
+          "400 gr fildişi çikolata",
+          "350 gr toz fıstık"
+        ]
+      }
+    ],
+    "steps": [
+      "Tereyağ sıvı şanti şeker bal ocakta ısıtıyoruz",
+      "Isınan karışıma fildişi çikolata ekliyoruz çikolata eridikten sonra toz fıstığı ekliyoruz ve soğumaya bırakıyoruz"
+    ],
+    "yieldNote": null,
+    "sortOrder": 20
+  },
+  {
+    "name": "Cream Patisserie",
+    "group": "Temel Reçete",
+    "components": [
+      {
+        "title": "Malzemeler",
+        "items": [
+          "250 gr süt",
+          "75 gr şeker",
+          "40 gr tereyağ",
+          "60 gr yumurta sarısı",
+          "25 gr un",
+          "25 gr nişasta",
+          "3 adet vanilya",
+          "50 gr sıvı şanti"
+        ]
+      }
+    ],
+    "steps": [
+      "Süt ve şekeri kaynat",
+      "Un nişasta vanilya yumurta sarısını karıştır süzgeçten geçir",
+      "Süt kaynayınca yarısını karışıma ekle ocağa al kaynayınca diğer yarıyı ekle tekrar kaynayınca 3-4 dakika kaynat soğumaya bırak"
+    ],
+    "yieldNote": null,
+    "sortOrder": 21
+  }
+]

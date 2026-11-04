@@ -136,6 +136,7 @@ model Tenant {
   accountEntries    AccountEntry[]
   pushSubscriptions PushSubscription[]
   pavoTerminals     PavoTerminal[]
+  kitchenRecipes    KitchenRecipe[]
 
   @@index([status, plan])
   @@index([currentPeriodEnd])
@@ -636,6 +637,39 @@ model RecipeItem {
 
   @@unique([productId, ingredientId])
   @@index([tenantId])
+}
+
+/**
+ * Mutfak recete defteri: pastanin/kurabiyenin NASIL yapildigi.
+ *
+ * RecipeItem'dan farklidir — o, satista stoktan dusulecek miktari tutar;
+ * bu ise mutfakta okunan tarif kartidir: bilesenler (tart hamuru, krema,
+ * kaplama sos), her bilesenin malzeme listesi ve kac adet cikardigi,
+ * yapilis adimlari ve toplam verim. Malzeme satirlari serbest metindir
+ * ("250 gr tereyag", "Az vanilya"): ustanin yazdigi gibi okunur.
+ */
+model KitchenRecipe {
+  id         String   @id @default(cuid())
+  tenantId   String   @default("")
+  name       String
+  /// Grup: "Pasta & Tatlı", "Atıştırmalık & Kasa Önü", "Temel Reçete"
+  group      String
+  /// [{ title, items: string[], yield?: string }]
+  components Json
+  /// Yapilis adimlari, sirayla
+  steps      Json
+  /// Toplam verim: "3180 gr / 200 gr = 15 adet"
+  yieldNote  String?
+  note       String?
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@index([tenantId, group, sortOrder])
 }
 
 // ------------------------------------------------------------- kafe: masa plani

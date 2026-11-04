@@ -170,7 +170,7 @@ export class ShiftsService {
     });
     if (!shift) throw new BadRequestException('Vardiya bulunamadi');
 
-    const [payments, movements, expenses, orderStats, storeStats] = await Promise.all([
+    const [payments, movements, expenses, orderStats, storeStats, collections] = await Promise.all([
       this.prisma.payment.groupBy({
         by: ['method'],
         // Fisi kesilemeyen (FAILED) tahsilat kasada YOKTUR: bakiye hesabi da
@@ -190,6 +190,10 @@ export class ShiftsService {
         where: { shiftId, status: 'PAID' },
         _sum: { total: true },
         _count: { _all: true },
+      }),
+      this.prisma.accountEntry.aggregate({
+        where: { shiftId, type: 'COLLECTION' },
+        _sum: { amount: true },
       }),
     ]);
 
@@ -220,6 +224,12 @@ export class ShiftsService {
     const expectedCash =
       shift.openingFloat + cashSales + manualIn + manualOut + refundTotal - expenseTotal;
 
+    // Cariye yazilan satis kasaya para getirmez: kazanca tahsil edildigi
+    // gun girer. Tahsilat kaydi eksi tutulur (borc azalir).
+    const onAccount = byMethod.find((row) => row.method === 'ACCOUNT')?.amount ?? 0;
+    const collected = -(collections._sum.amount ?? 0);
+    const salesTotal = (orderStats._sum.total ?? 0) + (storeStats._sum.total ?? 0);
+
     return {
       shift,
       byMethod,
@@ -231,7 +241,11 @@ export class ShiftsService {
         refunds: Math.abs(refundTotal),
         expenses: expenseTotal,
         expectedCash,
-        salesTotal: (orderStats._sum.total ?? 0) + (storeStats._sum.total ?? 0),
+        salesTotal,
+        onAccount,
+        collected,
+        /** Kasa kazanci = satis - cariye yazilan + cari tahsilat */
+        earnings: salesTotal - onAccount + collected,
         discountTotal:
           (orderStats._sum.orderDiscountTotal ?? 0) + (orderStats._sum.lineDiscountTotal ?? 0),
         treatTotal: orderStats._sum.treatTotal ?? 0,

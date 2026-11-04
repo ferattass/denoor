@@ -69,6 +69,14 @@ const GROUPS: NavGroup[] = [
         primary: 2,
       },
       {
+        to: "/receteler",
+        label: "Reçete Defteri",
+        short: "Reçeteler",
+        icon: "📖",
+        permission: Permission.KITCHEN_QUEUE,
+        primary: 3,
+      },
+      {
         to: "/stok",
         label: "Mutfak Stoğu",
         short: "Mutfak",

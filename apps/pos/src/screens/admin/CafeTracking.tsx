@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { formatTRY } from '@denoor/shared';
 import { BarChart } from '../../components/BarChart';
+import { PaymentMethodCard } from '../../components/PaymentMethodCard';
 import { api } from '../../lib/api';
 import type { DashboardReport, StaffPerfRow, TableReport } from '../../lib/types';
 
@@ -13,13 +14,6 @@ import type { DashboardReport, StaffPerfRow, TableReport } from '../../lib/types
  * dokumu ayni panelde ayri raporlar olarak da var; burasi ozet gorunumdur.
  */
 const lira = (kurus: number): string => `${Math.round(kurus / 100).toLocaleString('tr-TR')}₺`;
-
-const PAYMENT_LABEL: Record<string, string> = {
-  CASH: 'Nakit',
-  CARD: 'Kart',
-  MEAL_CARD: 'Yemek kartı',
-  ON_ACCOUNT: 'Açık hesap',
-};
 
 export function CafeTracking() {
   const dashboard = useQuery({
@@ -125,22 +119,10 @@ export function CafeTracking() {
           )}
         </div>
 
-        <div className="card card__body">
-          <p className="section-title">Ödeme yöntemi</p>
-          {(dashboard.data?.byPaymentMethod ?? []).length === 0 ? (
-            <div className="empty">Bugün tahsilat yok</div>
-          ) : (
-            (dashboard.data?.byPaymentMethod ?? []).map((row) => (
-              <div className="kv" key={row.method}>
-                <span>
-                  {PAYMENT_LABEL[row.method] ?? row.method}
-                  <span style={{ color: 'var(--text-muted)' }}> · {row.count} işlem</span>
-                </span>
-                <span className="num">{formatTRY(row.amount)}</span>
-              </div>
-            ))
-          )}
-        </div>
+        <PaymentMethodCard
+          rows={dashboard.data?.byPaymentMethodChannel?.cafe ?? dashboard.data?.byPaymentMethod ?? []}
+          onAccount={today?.cafeOnAccount}
+        />
       </div>
 
       <div className="card card__body">

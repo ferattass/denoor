@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { formatTRY } from '@denoor/shared';
+import { PaymentMethodCard } from '../../components/PaymentMethodCard';
 import { api } from '../../lib/api';
 import type { DashboardReport, StockValue, StoreProductRow } from '../../lib/types';
 
@@ -96,6 +97,13 @@ export function StoreTracking() {
           </div>
           <div className="stat__hint">Azalan / biten varyant</div>
         </div>
+      </div>
+
+      <div className="cards-2">
+        <PaymentMethodCard
+          rows={dashboard.data?.byPaymentMethodChannel?.store ?? []}
+          onAccount={today?.storeOnAccount}
+        />
       </div>
 
       <div className="cards-2">

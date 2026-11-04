@@ -15,6 +15,9 @@ interface Summary {
     expenses: number;
     expectedCash: number;
     salesTotal: number;
+    onAccount: number;
+    collected: number;
+    earnings: number;
     discountTotal: number;
     treatTotal: number;
     orderCount: number;
@@ -155,11 +158,18 @@ export function DayEnd() {
         <>
           <div className="stat-grid">
             <div className="stat">
-              <div className="stat__label">Toplam Satış</div>
-              <div className="stat__value">{formatTRY(totals.salesTotal)}</div>
+              <div className="stat__label">Kasa Kazancı</div>
+              <div className="stat__value">{formatTRY(totals.earnings ?? totals.salesTotal)}</div>
               <div className="stat__hint">
-                {totals.orderCount} adisyon · {totals.storeSaleCount} magaza satisi
+                Satış {formatTRY(totals.salesTotal)} · {totals.orderCount} adisyon ·{' '}
+                {totals.storeSaleCount} magaza satisi
               </div>
+              {((totals.onAccount ?? 0) !== 0 || (totals.collected ?? 0) !== 0) && (
+                <div className="stat__hint">
+                  Cariye yazılan −{formatTRY(totals.onAccount ?? 0)} · Cari tahsilat +
+                  {formatTRY(totals.collected ?? 0)}
+                </div>
+              )}
             </div>
             <div className="stat">
               <div className="stat__label">Kasada Olması Gereken</div>
