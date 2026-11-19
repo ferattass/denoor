@@ -29,7 +29,19 @@ interface StoreRow {
   netRevenue: number;
 }
 
+interface UnsoldRow {
+  id: string;
+  name: string;
+  price: number;
+  category: string | null;
+  stock?: number;
+  lastSoldAt: string | null;
+}
+
 type Taraf = "kafe" | "magaza";
+
+const sonSatis = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("tr-TR") : "hiç satılmadı";
 
 const adet = (value: number) =>
   value.toLocaleString("tr-TR", { maximumFractionDigits: 3 });
@@ -68,6 +80,22 @@ export function ProductSales() {
     queryFn: () => api.get<StoreRow[]>(`/reports/product-sales/store?${query}`),
     enabled: taraf === "magaza" && magazaGorur,
   });
+
+  const satilmayan = useQuery({
+    queryKey: ["reports", "unsold", taraf, query],
+    queryFn: () =>
+      api.get<UnsoldRow[]>(
+        `/reports/unsold/${taraf === "kafe" ? "cafe" : "store"}?${query}`,
+      ),
+    enabled: taraf === "kafe" ? kafeGorur : magazaGorur,
+  });
+  const satilmayanSatirlar = useMemo(() => {
+    const q = ara(arama);
+    return (satilmayan.data ?? []).filter(
+      (row) =>
+        !q || ara(row.name).includes(q) || ara(row.category ?? "").includes(q),
+    );
+  }, [satilmayan.data, arama]);
 
   const kafeSatirlar = useMemo(() => {
     const q = ara(arama);
@@ -403,6 +431,53 @@ export function ProductSales() {
           </table>
         </div>
       )}
+
+      <div className="card" style={{ padding: 0, overflowX: "auto", marginTop: 16 }}>
+        <div className="card__body" style={{ paddingBottom: 0 }}>
+          <p className="section-title" style={{ margin: 0 }}>
+            Satılmayanlar ({satilmayanSatirlar.length})
+          </p>
+          <p style={{ color: "var(--text-muted)", margin: "2px 0 8px" }}>
+            {taraf === "kafe"
+              ? "Menüde olup bu aralıkta hiç satılmayan ürünler."
+              : "Bu aralıkta tek adet bile satılmayan ürünler; stokta bekleyenler üstte."}
+          </p>
+        </div>
+        {satilmayan.isLoading ? (
+          <div className="empty">Yükleniyor...</div>
+        ) : satilmayanSatirlar.length === 0 ? (
+          <div className="empty">Her ürün en az bir kez satılmış 👍</div>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Ürün</th>
+                <th>Kategori</th>
+                <th className="num">Fiyat</th>
+                {taraf === "magaza" && <th className="num">Stok</th>}
+                <th className="num">Son satış</th>
+              </tr>
+            </thead>
+            <tbody>
+              {satilmayanSatirlar.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.name}</td>
+                  <td style={{ color: "var(--text-muted)" }}>
+                    {row.category ?? "—"}
+                  </td>
+                  <td className="num">{formatTRY(row.price)}</td>
+                  {taraf === "magaza" && (
+                    <td className="num">{row.stock ?? 0} adet</td>
+                  )}
+                  <td className="num" style={{ color: "var(--text-muted)" }}>
+                    {sonSatis(row.lastSoldAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

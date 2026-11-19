@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatTRY } from '@denoor/shared';
 import { BarChart } from '../../components/BarChart';
 import { PaymentMethodCard } from '../../components/PaymentMethodCard';
+import { OpenTablesLive } from './OpenTablesLive';
 import { api } from '../../lib/api';
 import type { DashboardReport, StaffPerfRow, TableReport } from '../../lib/types';
 
@@ -92,6 +93,8 @@ export function CafeTracking() {
           <div className="stat__hint">Şu an masada</div>
         </div>
       </div>
+
+      <OpenTablesLive />
 
       <div className="card card__body">
         <p className="section-title">Saatlik yoğunluk</p>

@@ -109,8 +109,11 @@ export class StoreService {
     };
   }
 
-  /** Stok matrisi: urun x beden x renk — adetler VERILEN BIRIME aittir */
-  async stockMatrix(outletId: string) {
+  /**
+   * Stok matrisi: urun x beden x renk — adetler VERILEN BIRIME aittir.
+   * Birim verilmezse (yonetim, magaza disi cihaz) butun birimler toplanir.
+   */
+  async stockMatrix(outletId?: string) {
     const products = await this.prisma.storeProduct.findMany({
       where: { active: true },
       orderBy: { name: 'asc' },
@@ -119,7 +122,7 @@ export class StoreService {
         variants: {
           where: { active: true },
           orderBy: [{ size: 'asc' }, { color: 'asc' }],
-          include: { stocks: { where: { outletId }, take: 1 } },
+          include: { stocks: { where: outletId ? { outletId } : {} } },
         },
       },
     });
@@ -136,13 +139,10 @@ export class StoreService {
         imageUrl: product.imageUrl,
         sizes,
         colors,
-        totalStock: product.variants.reduce(
-          (total, variant) => total + (variant.stocks[0]?.stock ?? 0),
-          0,
-        ),
+        totalStock: product.variants.reduce((total, variant) => total + toplamStok(variant.stocks), 0),
         variants: product.variants.map((variant) => {
-          const stock = variant.stocks[0]?.stock ?? 0;
-          const critical = variant.stocks[0]?.criticalStock ?? 0;
+          const stock = toplamStok(variant.stocks);
+          const critical = variant.stocks.reduce((sum, row) => sum + row.criticalStock, 0);
           return {
             id: variant.id,
             size: variant.size,
@@ -162,7 +162,7 @@ export class StoreService {
   }
 
   /** Kritik stoktaki varyantlar — VERILEN BIRIMDE, siparis verilmesi gerekenler */
-  lowStock(outletId: string) {
+  lowStock(outletId?: string) {
     return this.prisma.$queryRaw<
       Array<{ id: string; name: string; size: string; color: string; stock: number }>
       // Ham SQL isletme korumasindan gecmez; sinir elle yazilir.
@@ -171,7 +171,7 @@ export class StoreService {
       JOIN "StoreVariant" v ON v.id = s."variantId"
       JOIN "StoreProduct" p ON p.id = v."productId"
       WHERE s."tenantId" = ${requireTenantId()}
-        AND s."outletId" = ${outletId}
+        AND (${outletId ?? null}::text IS NULL OR s."outletId" = ${outletId ?? null})
         AND v.active = true AND s.stock <= s."criticalStock"
       ORDER BY s.stock ASC, p.name ASC`;
   }
@@ -1084,4 +1084,9 @@ function eanCheckDigit(body: string): string {
     sum += index % 2 === 0 ? digit : digit * 3;
   }
   return String((10 - (sum % 10)) % 10);
+}
+
+/** Varyantin birim stoklarinin toplami (tek birim sorgulandiysa o birimin stogu) */
+function toplamStok(rows: Array<{ stock: number }>): number {
+  return rows.reduce((sum, row) => sum + row.stock, 0);
 }

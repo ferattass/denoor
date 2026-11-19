@@ -34,14 +34,22 @@ export function connectRealtime(client: QueryClient, handlers: RealtimeHandlers 
   socket.on('disconnect', () => handlers.onStatus?.('offline'));
   socket.on('connect_error', () => handlers.onStatus?.('offline'));
 
-  socket.on('order:updated', () => invalidate([['table-plan'], ['orders', 'open'], ['order']]));
-  socket.on('order:closed', () => invalidate([['table-plan'], ['orders', 'open'], ['order']]));
+  socket.on('order:updated', () =>
+    invalidate([['table-plan'], ['orders', 'open'], ['order'], ['reports', 'open-tables']]),
+  );
+  socket.on('order:closed', () =>
+    invalidate([['table-plan'], ['orders', 'open'], ['order'], ['reports', 'open-tables'], ['reports', 'orders']]),
+  );
   socket.on('table:updated', () => invalidate([['table-plan']]));
-  socket.on('kitchen:updated', () => invalidate([['kitchen'], ['table-plan'], ['order']]));
+  socket.on('kitchen:updated', () =>
+    invalidate([['kitchen'], ['table-plan'], ['order'], ['reports', 'open-tables']]),
+  );
   socket.on('stock:changed', () => invalidate([['inventory'], ['store-stock'], ['inventory', 'critical']]));
-  socket.on('store:sale', () => invalidate([['store-stock'], ['reports', 'daily']]));
+  socket.on('store:sale', () => invalidate([['store-stock'], ['reports', 'daily'], ['reports', 'orders']]));
   socket.on('shift:updated', () => invalidate([['shift'], ['reports', 'daily']]));
-  socket.on('payment:updated', () => invalidate([['table-plan'], ['order'], ['reports', 'daily']]));
+  socket.on('payment:updated', () =>
+    invalidate([['table-plan'], ['order'], ['reports', 'daily'], ['reports', 'open-tables']]),
+  );
 
   socket.on('stock:critical', (payload) => handlers.onStockCritical?.(payload));
   socket.on('okc:status', (payload) => {

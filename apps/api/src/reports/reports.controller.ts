@@ -71,6 +71,53 @@ export class ReportsController {
     );
   }
 
+  /** Masalarda su an ne var: acik adisyonlar kalemleriyle (canli) */
+  @Get("open-tables")
+  @RequirePermission(Permission.REPORT_CAFE)
+  openTables(
+    @CurrentUser() auth: AuthContext,
+    @Query("outletId") outletId?: string,
+  ) {
+    return this.reports.openTables(this.birim(auth, outletId));
+  }
+
+  /** Aralikta kapanan siparisler (kafe + magaza) kalemleriyle */
+  @Get("orders")
+  @RequirePermission(Permission.REPORT_DAILY)
+  orderList(
+    @CurrentUser() auth: AuthContext,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("outletId") outletId?: string,
+  ) {
+    return this.reports.orderList(range(from, to), this.birim(auth, outletId));
+  }
+
+  /** Kafede aralikta hic satilmayan urunler */
+  @Get("unsold/cafe")
+  @RequirePermission(Permission.REPORT_DAILY, Permission.REPORT_CAFE)
+  cafeUnsold(
+    @CurrentUser() auth: AuthContext,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("outletId") outletId?: string,
+  ) {
+    return this.reports.cafeUnsold(range(from, to), this.birim(auth, outletId));
+  }
+
+  /** Magazada aralikta hic satilmayan urunler (stoklu olanlar ustte) */
+  @Get("unsold/store")
+  @RequirePermission(Permission.REPORT_DAILY)
+  @RequireAnyPermission(Permission.STORE_SELL, Permission.REPORT_FINANCE)
+  storeUnsold(
+    @CurrentUser() auth: AuthContext,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("outletId") outletId?: string,
+  ) {
+    return this.reports.storeUnsold(range(from, to), this.birim(auth, outletId));
+  }
+
   /** Yonetim panelinin ana ekrani: kiyaslamali ozet, tek istekte */
   @Get("dashboard")
   @RequirePermission(Permission.REPORT_DAILY)

@@ -12,11 +12,15 @@ import type { AuthContext } from './auth.decorators';
  * Bu kural tek yerde durur; birimi istemciden alan her uc noktada kullanilir.
  */
 export function scopedOutlet(auth: AuthContext, requested?: string): string | undefined {
-  const management = effectivePermissions({
+  return isManagement(auth) ? requested : auth.outletId;
+}
+
+/** Yonetim mi (kar/zarar yetkisi): baska birime bakabilir, birim vermezse hepsi */
+export function isManagement(auth: AuthContext): boolean {
+  return effectivePermissions({
     role: auth.role,
     deviceType: auth.deviceType,
   }).has(Permission.REPORT_FINANCE);
-  return management ? requested : auth.outletId;
 }
 
 /** Islem mutlaka bir birimde yapilacaksa (stok, urun): yonetim secer, digerleri kendi birimi */

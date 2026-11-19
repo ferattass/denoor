@@ -4,6 +4,8 @@ import { Permission, formatTRY } from '@denoor/shared';
 import { useAuth } from '../../app/providers';
 import { api } from '../../lib/api';
 import type { DashboardReport } from '../../lib/types';
+import { OpenTablesLive } from './OpenTablesLive';
+import { OrderList } from './OrderList';
 
 /**
  * Yonetim panosunun giris ekrani.
@@ -124,6 +126,10 @@ export function AdminPanel() {
         </Link>
         )}
       </div>
+
+      {/* Masalarda su an ne var + bugunun siparisleri icerikleriyle */}
+      {kafeGorur && <OpenTablesLive />}
+      <OrderList kafeGorur={kafeGorur} magazaGorur={magazaGorur} />
     </div>
   );
 }

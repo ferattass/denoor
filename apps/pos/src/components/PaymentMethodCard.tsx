@@ -1,7 +1,7 @@
 import { formatTRY } from '@denoor/shared';
 import type { PaymentMethodRow } from '../lib/types';
 
-const PAYMENT_LABEL: Record<string, string> = {
+export const PAYMENT_LABEL: Record<string, string> = {
   CASH: 'Nakit',
   CARD: 'Kart',
   MEAL_CARD: 'Yemek kartı',

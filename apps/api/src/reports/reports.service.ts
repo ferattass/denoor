@@ -4,6 +4,7 @@ import type { Kurus } from "@denoor/shared";
 import { addDays, startOfDay } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
 import { requireTenantId } from "../prisma/tenant-context";
+import { settledDocumentFilter } from "../common/payment-states";
 import type { Env } from "../config/env";
 import { ENV } from "../config/env.module";
 
@@ -705,6 +706,338 @@ export class ReportsService {
         (a, b) =>
           b.netRevenue - a.netRevenue || a.name.localeCompare(b.name, "tr"),
       );
+  }
+
+  /**
+   * Masalarda SU AN ne var: acik her adisyon, kalemleriyle birlikte.
+   *
+   * Isletme sahibi uzaktan "hangi masada ne yeniyor, ne kadar tuttu, ne
+   * kadari odendi, mutfakta ne bekliyor" sorusunu buradan cevaplar. Iptal
+   * edilen kalemler gosterilmez; ikram ayrica isaretlenir.
+   */
+  async openTables(outletId?: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { status: "OPEN", ...(outletId ? { outletId } : {}) },
+      orderBy: { openedAt: "asc" },
+      select: {
+        id: true,
+        code: true,
+        total: true,
+        guestCount: true,
+        takeaway: true,
+        openedAt: true,
+        billRequestedAt: true,
+        table: { select: { name: true, area: { select: { name: true } } } },
+        outlet: { select: { name: true } },
+        openedBy: { select: { name: true } },
+        lines: {
+          where: { isVoid: false },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            name: true,
+            quantity: true,
+            gross: true,
+            isTreat: true,
+            status: true,
+            note: true,
+            createdAt: true,
+          },
+        },
+        payments: {
+          where: { document: settledDocumentFilter },
+          select: { amount: true },
+        },
+      },
+    });
+    return orders.map((order) => {
+      const paid = order.payments.reduce((sum, p) => sum + p.amount, 0);
+      return {
+        id: order.id,
+        code: order.code,
+        tableName: order.table?.name ?? null,
+        areaName: order.table?.area?.name ?? null,
+        outletName: order.outlet.name,
+        takeaway: order.takeaway,
+        guestCount: order.guestCount,
+        openedBy: order.openedBy.name,
+        openedAt: order.openedAt,
+        billRequestedAt: order.billRequestedAt,
+        total: order.total,
+        paid,
+        due: Math.max(0, order.total - paid),
+        lines: order.lines.map((line) => ({
+          id: line.id,
+          name: line.name,
+          quantity: Number(line.quantity),
+          gross: line.gross,
+          isTreat: line.isTreat,
+          status: line.status,
+          note: line.note,
+          createdAt: line.createdAt,
+        })),
+      };
+    });
+  }
+
+  /**
+   * Gunun siparisleri: kapanan/iptal edilen kafe adisyonlari ve magaza
+   * satislari, kalemleriyle birlikte. Sahibin "bugun kim neyi, kime, kac
+   * liraya satti, nasil odendi" sorusunun tek tek cevabi.
+   *
+   * Iptal edilen kalemler de doner (isVoid): kacak kontrolu icin silinen
+   * urunun gorunmesi gerekir.
+   */
+  async orderList(range: DateRange, outletId?: string) {
+    const birim = outletId ? { outletId } : {};
+    const odeme = {
+      where: { document: settledDocumentFilter },
+      select: { method: true, amount: true },
+    } as const;
+    const [cafe, store] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          ...birim,
+          OR: [
+            { status: "PAID", closedAt: { gte: range.from, lte: range.to } },
+            {
+              status: "CANCELLED",
+              cancelledAt: { gte: range.from, lte: range.to },
+            },
+          ],
+        },
+        orderBy: { openedAt: "desc" },
+        take: 500,
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          takeaway: true,
+          guestCount: true,
+          openedAt: true,
+          closedAt: true,
+          cancelledAt: true,
+          cancelReason: true,
+          total: true,
+          lineDiscountTotal: true,
+          orderDiscountTotal: true,
+          treatTotal: true,
+          discountReason: true,
+          table: { select: { name: true, area: { select: { name: true } } } },
+          outlet: { select: { name: true } },
+          openedBy: { select: { name: true } },
+          closedBy: { select: { name: true } },
+          account: { select: { name: true } },
+          lines: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              id: true,
+              name: true,
+              quantity: true,
+              unitPrice: true,
+              gross: true,
+              lineDiscount: true,
+              isTreat: true,
+              treatReason: true,
+              isVoid: true,
+              voidReason: true,
+              note: true,
+              createdBy: { select: { name: true } },
+            },
+          },
+          payments: odeme,
+        },
+      }),
+      this.prisma.storeSale.findMany({
+        where: {
+          ...birim,
+          status: "PAID",
+          closedAt: { gte: range.from, lte: range.to },
+        },
+        orderBy: { closedAt: "desc" },
+        take: 500,
+        select: {
+          id: true,
+          code: true,
+          createdAt: true,
+          closedAt: true,
+          total: true,
+          lineDiscountTotal: true,
+          orderDiscountTotal: true,
+          outlet: { select: { name: true } },
+          createdBy: { select: { name: true } },
+          account: { select: { name: true } },
+          lines: {
+            select: {
+              id: true,
+              name: true,
+              size: true,
+              color: true,
+              quantity: true,
+              unitPrice: true,
+              gross: true,
+              lineDiscount: true,
+            },
+          },
+          payments: odeme,
+        },
+      }),
+    ]);
+
+    const rows = [
+      ...cafe.map((o) => ({
+        id: o.id,
+        channel: "CAFE" as const,
+        code: o.code,
+        status: o.status,
+        place: o.takeaway
+          ? "Paket"
+          : o.table
+            ? `${o.table.area?.name ? `${o.table.area.name} · ` : ""}${o.table.name}`
+            : "Masasız",
+        outletName: o.outlet.name,
+        staff: o.openedBy.name,
+        closedBy: o.closedBy?.name ?? null,
+        customer: o.account?.name ?? null,
+        guestCount: o.guestCount,
+        startedAt: o.openedAt,
+        at: o.closedAt ?? o.cancelledAt ?? o.openedAt,
+        cancelReason: o.cancelReason,
+        total: o.total,
+        discount: o.lineDiscountTotal + o.orderDiscountTotal,
+        discountReason: o.discountReason,
+        treat: o.treatTotal,
+        payments: o.payments,
+        lines: o.lines.map((l) => ({
+          id: l.id,
+          name: l.name,
+          quantity: Number(l.quantity),
+          unitPrice: l.unitPrice,
+          gross: l.gross,
+          discount: l.lineDiscount,
+          isTreat: l.isTreat,
+          treatReason: l.treatReason,
+          isVoid: l.isVoid,
+          voidReason: l.voidReason,
+          note: l.note,
+          addedBy: l.createdBy.name,
+        })),
+      })),
+      ...store.map((s) => ({
+        id: s.id,
+        channel: "STORE" as const,
+        code: s.code,
+        status: "PAID" as const,
+        place: "Mağaza",
+        outletName: s.outlet.name,
+        staff: s.createdBy.name,
+        closedBy: null,
+        customer: s.account?.name ?? null,
+        guestCount: null,
+        startedAt: s.createdAt,
+        at: s.closedAt ?? s.createdAt,
+        cancelReason: null,
+        total: s.total,
+        discount: s.lineDiscountTotal + s.orderDiscountTotal,
+        discountReason: null,
+        treat: 0,
+        payments: s.payments,
+        lines: s.lines.map((l) => ({
+          id: l.id,
+          name: [l.name, l.size, l.color].filter(Boolean).join(" · "),
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          gross: l.gross,
+          discount: l.lineDiscount,
+          isTreat: false,
+          treatReason: null,
+          isVoid: false,
+          voidReason: null,
+          note: null,
+          addedBy: null,
+        })),
+      })),
+    ];
+    return rows.sort((a, b) => b.at.getTime() - a.at.getTime());
+  }
+
+  /**
+   * Kafede secilen aralikta HIC satilmayan aktif urunler.
+   * "Menude duruyor ama kimse almiyor" listesi; son satis tarihiyle.
+   */
+  async cafeUnsold(range: DateRange, outletId?: string) {
+    const birim = outletId ?? null;
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        id: string;
+        name: string;
+        price: number;
+        category: string | null;
+        lastSoldAt: Date | null;
+      }>
+    >`
+      SELECT p.id, p.name, p.price, c.name AS category,
+             (SELECT MAX(o."closedAt")
+                FROM "OrderLine" l JOIN "Order" o ON o.id = l."orderId"
+               WHERE l."productId" = p.id AND o.status = 'PAID'
+                 AND l."isVoid" = false
+                 AND (${birim}::text IS NULL OR o."outletId" = ${birim})) AS "lastSoldAt"
+      FROM "Product" p
+      JOIN "Category" c ON c.id = p."categoryId"
+      WHERE p."tenantId" = ${requireTenantId()}
+        AND p.active = true
+        AND c.active = true
+        AND NOT EXISTS (
+          SELECT 1 FROM "OrderLine" l JOIN "Order" o ON o.id = l."orderId"
+           WHERE l."productId" = p.id AND o.status = 'PAID'
+             AND l."isVoid" = false
+             AND (${birim}::text IS NULL OR o."outletId" = ${birim})
+             AND o."closedAt" BETWEEN ${range.from} AND ${range.to})
+      ORDER BY c."sortOrder", c.name, p."sortOrder", p.name`;
+    return rows;
+  }
+
+  /**
+   * Magazada secilen aralikta HIC satilmayan aktif urunler.
+   * Stokta bekleyen mal en ustte: rafta yatan para onlar.
+   */
+  async storeUnsold(range: DateRange, outletId?: string) {
+    const birim = outletId ?? null;
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        id: string;
+        name: string;
+        price: number;
+        category: string | null;
+        stock: number;
+        lastSoldAt: Date | null;
+      }>
+    >`
+      SELECT p.id, p.name, p.price, c.name AS category,
+             COALESCE((SELECT SUM(vs.stock)
+                         FROM "VariantStock" vs
+                         JOIN "StoreVariant" v ON v.id = vs."variantId"
+                        WHERE v."productId" = p.id AND v.active = true
+                          AND (${birim}::text IS NULL OR vs."outletId" = ${birim})), 0)::int AS stock,
+             (SELECT MAX(s."closedAt")
+                FROM "StoreSaleLine" l
+                JOIN "StoreSale" s ON s.id = l."saleId"
+                JOIN "StoreVariant" v ON v.id = l."variantId"
+               WHERE v."productId" = p.id AND s.status = 'PAID'
+                 AND (${birim}::text IS NULL OR s."outletId" = ${birim})) AS "lastSoldAt"
+      FROM "StoreProduct" p
+      LEFT JOIN "Category" c ON c.id = p."categoryId"
+      WHERE p."tenantId" = ${requireTenantId()}
+        AND p.active = true
+        AND NOT EXISTS (
+          SELECT 1 FROM "StoreSaleLine" l
+            JOIN "StoreSale" s ON s.id = l."saleId"
+            JOIN "StoreVariant" v ON v.id = l."variantId"
+           WHERE v."productId" = p.id AND s.status = 'PAID'
+             AND (${birim}::text IS NULL OR s."outletId" = ${birim})
+             AND s."closedAt" BETWEEN ${range.from} AND ${range.to})
+      ORDER BY stock DESC, p.name`;
+    return rows;
   }
 
   /**

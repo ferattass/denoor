@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { PaymentMethod, Permission } from '@denoor/shared';
 import { z } from 'zod';
 import { CurrentUser, RequirePermission, type AuthContext } from '../common/auth.decorators';
-import { targetOutlet } from '../common/outlet-scope';
+import { isManagement, scopedOutlet, targetOutlet } from '../common/outlet-scope';
 import { zodBody } from '../common/zod-validation.pipe';
 import { PaymentsService } from '../payments/payments.service';
 import { StoreImportService } from './store-import.service';
@@ -180,14 +180,30 @@ export class StoreController {
   }
 
   /** Stok matrisi. Yonetim ekrani `?outletId=` ile baska birime bakabilir. */
+  /**
+   * Stok hangi birimden okunacak?
+   *
+   * Magaza tezgahi kendi biriminin stogunu gorur. Yonetim cihazi ise cogu
+   * zaman KAFE birimine bagli; eskiden ona da kendi birimi verilirdi ve kafede
+   * magaza stogu olmadigi icin butun urunler "0 adet / kritik" gorunurdu.
+   * Magaza disindaki bir cihazdan bakan yonetim birim secmediyse butun
+   * magaza birimlerinin toplami doner (undefined = hepsi).
+   */
+  private stokBirimi(auth: AuthContext, outletId?: string): string | undefined {
+    const istenen = scopedOutlet(auth, outletId);
+    if (istenen) return istenen;
+    if (isManagement(auth) && auth.outletKind !== 'STORE') return undefined;
+    return targetOutlet(auth, outletId);
+  }
+
   @Get('stock')
   stock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
-    return this.store.stockMatrix(targetOutlet(auth, outletId));
+    return this.store.stockMatrix(this.stokBirimi(auth, outletId));
   }
 
   @Get('stock/low')
   lowStock(@CurrentUser() auth: AuthContext, @Query('outletId') outletId?: string) {
-    return this.store.lowStock(targetOutlet(auth, outletId));
+    return this.store.lowStock(this.stokBirimi(auth, outletId));
   }
 
   /** Son satislar. Tezgah kendi birimini gorur; yonetim `?outletId=` ile secer. */
